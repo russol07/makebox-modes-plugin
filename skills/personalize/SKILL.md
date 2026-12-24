@@ -1,6 +1,6 @@
 ---
 name: personalize
-description: Guides a person step by step through Custom Desktop Themes by MakeBox, from connecting this computer to choosing a ready design and building their own theme, moving background, buttons and links for Claude Code. Use when they ask how to start, connect, change how Claude Code looks, make their own design, add buttons, or why their designs do not show.
+description: Guides a person step by step through Themes for Claude Code Desktop by MakeBox, from connecting this computer to choosing a ready design and building their own theme, moving background, buttons and links for Claude Code. Use when they ask how to start, connect, change how Claude Code looks, make their own design, add buttons, or why their designs do not show.
 ---
 
 # Personalize how Claude Code looks

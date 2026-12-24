@@ -1,6 +1,6 @@
-# Custom Desktop Themes by MakeBox
+# Themes for Claude Code Desktop by MakeBox
 
-Personalize how Claude Code looks on your desktop. Choose from 35 ready designs with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
+Create your own look for Claude Code in the Claude desktop app. Choose from 35 ready designs with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
 
 ## What you can do
 
@@ -66,4 +66,4 @@ No tool deletes anything, sends messages, publishes, or spends money.
 
 Write to sales@makebox.ai and we will help.
 
-Custom Desktop Themes by MakeBox is an independent product. It is not made, endorsed or sponsored by Anthropic. Some backgrounds are adapted from Paper Shaders, see NOTICE.
+Themes for Claude Code Desktop by MakeBox is an independent product. It is not made, endorsed or sponsored by Anthropic. Some backgrounds are adapted from Paper Shaders, see NOTICE.
