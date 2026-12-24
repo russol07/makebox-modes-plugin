@@ -65,7 +65,7 @@ No tool deletes anything, sends messages, publishes, or spends money.
 - Designs are plain settings, never code. They cannot change what Claude does.
 - You can disconnect at any time in `/mode` or on the website.
 
-[Privacy Policy](https://makebox.ai/privacy) · [Terms](https://makebox.ai/terms)
+[Privacy Policy](https://modes.makebox.ai/privacy) · [Terms](https://makebox.ai/terms)
 
 ## If something does not work
 
