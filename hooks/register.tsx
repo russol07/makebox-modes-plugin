@@ -30,7 +30,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 // ---- The menu here and the menu on the website are kept the same. Only designs travel: never messages, files or names.
 
 const ticks = atom({ plugin: 'makebox-modes', key: 'ticks' } as const, {} as Ticks, { shape: 'ticks-1' })
-const graph = atom({ plugin: 'makebox-modes', key: 'graph' } as const, { of: '', points: [], change: 0 } as Graph, { shape: 'graph-1' })
+const graph = atom({ plugin: 'makebox-modes', key: 'graph' } as const, { of: '', points: [], change: 0, sides: [] } as Graph, { shape: 'graph-2' })
 // The span the person picked in this chat; empty means the design's own.
 const span = atom({ plugin: 'makebox-modes', key: 'span' } as const, '', { shape: 'span-1' })
 const spanOf = (mode: Mode, picked: string): Span => (SPANS.includes(picked as Span) ? picked as Span : mode.chart?.span ?? '1d')
@@ -223,11 +223,18 @@ async function refreshTicksHere($: EngineInterface): Promise<void> {
     if (got.status === 200 && JSON.stringify(good) !== JSON.stringify(await read($, ticks))) await update($, ticks, () => good)
   }
   if (mode?.scene !== 'chart' || !mode.chart) return
-  const picked = spanOf(mode, await read($, span)), of = `${mode.chart.sym} ${picked}`
-  const got = await callWebsite($, 'GET', `/api/chart?s=${mode.chart.sym}&span=${picked}`)
-  const points = Array.isArray(got.body.points) ? got.body.points.slice(0, 200).map(Number) : []
-  if (got.status !== 200 || points.length < 2 || points.some((v: number) => !(v >= 0 && v <= 1))) return
-  const next: Graph = { of, points, change: Number(got.body.change) || 0 }
+  // the big chart, and a small one for each of the first two other names in the row
+  const picked = spanOf(mode, await read($, span)), main = mode.chart.sym
+  const all = [main, ...names.filter(key => key !== main).slice(0, 2)], of = `${all.join(',')} ${picked}`
+  const got = await callWebsite($, 'GET', `/api/chart?s=${all.join(',')},&span=${picked}`)
+  const heights = (raw: unknown): number[] => {
+    const points = Array.isArray(raw) ? raw.slice(0, 200).map(Number) : []
+    return points.length > 1 && points.every(v => v >= 0 && v <= 1) ? points : []
+  }
+  const charts = got.status === 200 && got.body.charts && typeof got.body.charts === 'object' ? got.body.charts : {}
+  const points = heights(charts[main]?.points)
+  if (points.length === 0) return
+  const next: Graph = { of, points, change: Number(charts[main]?.change) || 0, sides: all.slice(1).map(key => heights(charts[key]?.points)) }
   if (JSON.stringify(next) !== JSON.stringify(await read($, graph))) await update($, graph, () => next)
 }
 
@@ -451,8 +458,8 @@ export const register: Register = on => {
     if (!mode) return next(e)
     const { Shader, Svg } = $.ui.resolve(e)
     const drawn = await read($, graph)
-    const points = mode.chart && drawn.of.startsWith(`${mode.chart.sym} `) ? drawn.points : undefined
-    const still = <Svg source={sceneSvg(mode, false, points)} alt={`${mode.name} background`} />
+    const isOurs = Boolean(mode.chart) && (drawn.of.startsWith(`${mode.chart?.sym},`) || drawn.of.startsWith(`${mode.chart?.sym} `))
+    const still = <Svg source={sceneSvg(mode, false, isOurs ? drawn.points : undefined, isOurs ? drawn.sides : [])} alt={`${mode.name} background`} />
     // The app reads each path from the source, so every effect is written out.
     switch (mode.scene) {
       case 'horizon': return <Shader module="./fx/horizon.ts">{still}</Shader>

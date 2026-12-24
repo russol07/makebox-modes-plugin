@@ -2,13 +2,15 @@
 
 Customize how Claude Code looks in the Claude desktop app. Choose from 39 ready themes with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
 
+**This plugin is a mod: it loads its own code inside Claude Code.** That code draws the backgrounds, the row above the message box and the `/mode` pane, and adds four tools. To turn it off, disable the plugin under `/plugin`.
+
 ## What you can do
 
 - **Change the look in one click.** Black hole, galaxy, neon city, mountains, sakura, rainy window, New Year, plain designs for work, and more.
 - **Create your own design.** Pick brand colors, a background, your logo and a font, or just tell Claude what you want.
 - **Add your own buttons.** A button puts a ready request in the message box, asks you for a word first, or opens your link. You always press Enter yourself.
 - **Live blocks.** A design can show prices above the message box, for any coin traded for dollars and for the S&P 500, Tesla, Nvidia and a few more shares, or the days left to the New Year.
-- **A real chart as the background.** Pick a coin or a share and a span of 24 hours, 48 hours or a month. The background draws the real price and keeps drawing as it moves. A button above the message box changes the span.
+- **A real chart as the background.** Pick a coin or a share and a span of 24 hours, 48 hours or a month. The background draws the real price and keeps drawing as it moves. Two more names from your live blocks get small charts in the corners. A button above the message box changes the span.
 - Prices and charts are for a quick look only: they can be late or wrong, and they are not financial advice.
 - **Edit on a website, see it in Claude.** A design you add or change on the website shows in the menu within half a minute.
 - **A different look for each chat,** or one look for all new chats.

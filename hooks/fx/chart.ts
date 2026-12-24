@@ -9,7 +9,10 @@ const hueB = vec3(scene.sample(vec2(0.625, 0.005)).rgb)
 const hueC = vec3(scene.sample(vec2(0.875, 0.005)).rgb)
 
 const data = (x: number): number => {
-  return scene.sample(vec2(x, 0.022)).r
+  return scene.sample(vec2(x, 0.016)).r
+}
+const side = (x: number, row: number): number => {
+  return scene.sample(vec2(x, 0.016 + 0.008 * row)).r
 }
 const hash = (q: vec2): number => {
   let a: vec3 = vec3(fract(vec3(q.x, q.y, q.x) * 0.1031))
@@ -26,6 +29,19 @@ const noise = (q: vec2): number => {
 }
 const deeper = (k: number): vec3 => {
   return vec3(mix(page * k, page, smoothstep(0.35, 0.7, dot(page, vec3(0.3, 0.59, 0.11)))))
+}
+const mini = (uv: vec2, left: number, row: number): vec3 => {
+  const q: vec2 = vec2((uv.x - left) / 0.26, (uv.y - 0.035) / 0.24)
+  const box: number = smoothstep(0.0, 0.02, q.x) * smoothstep(1.0, 0.98, q.x) * smoothstep(0.0, 0.03, q.y) * smoothstep(1.0, 0.97, q.y)
+  const core: number = smoothstep(0.015, 0.035, q.x) * smoothstep(0.985, 0.965, q.x) * smoothstep(0.02, 0.05, q.y) * smoothstep(0.98, 0.95, q.y)
+  const gx: number = clamp((q.x - 0.07) / 0.84, 0.0, 1.0)
+  const ly: number = 0.16 + clamp((side(gx, row) - 0.08) / 0.92, 0.0, 1.0) * 0.64
+  const dy: number = q.y - ly
+  const within: number = smoothstep(0.06, 0.07, q.x) * (1.0 - smoothstep(0.91, 0.92, q.x))
+  const glow: number = exp(0.0 - abs(dy) * 95.0) + 0.22 * exp(0.0 - abs(dy) * 12.0) + smoothstep(ly - 0.6, ly, q.y) * (1.0 - smoothstep(0.0, 0.012, dy)) * 0.2
+  const tip: number = exp(0.0 - length(vec2((q.x - 0.91) * 1.6, q.y - 0.16 - clamp((side(1.0, row) - 0.08) / 0.92, 0.0, 1.0) * 0.64)) * 34.0) * 1.3
+  const lit: number = smoothstep(0.02, 0.06, side(0.5, row))
+  return vec3((glow * within + tip + (box - core) * 0.35) * box * lit, box * lit, smoothstep(0.0 - 0.03, 0.03, side(1.0, row) - side(0.0, row)))
 }
 const draw = (uv: vec2, wide: number, t: number): vec3 => {
   const p: vec2 = vec2((uv.x - 0.5) * wide, uv.y)
@@ -66,7 +82,11 @@ const draw = (uv: vec2, wide: number, t: number): vec3 => {
   c = vec3(mix(c, deeper(0.35), ground))
   c = vec3(c + mix(hue, hueC, 0.2) * grid * exp(0.0 - depth * 0.55) * ground * 0.55)
   const mirror: number = hz * 2.0 - uv.y - ly
-  return vec3(c + hue * (exp(0.0 - abs(mirror) * 45.0) * 0.3 + smoothstep(0.0 - 0.3, 0.0, mirror) * (1.0 - smoothstep(0.0, 0.004, mirror)) * 0.06) * ground * inside * exp(0.0 - (hz - uv.y) * 5.0))
+  c = vec3(c + hue * (exp(0.0 - abs(mirror) * 45.0) * 0.3 + smoothstep(0.0 - 0.3, 0.0, mirror) * (1.0 - smoothstep(0.0, 0.004, mirror)) * 0.06) * ground * inside * exp(0.0 - (hz - uv.y) * 5.0))
+  const m1: vec3 = vec3(mini(uv, 0.02, 1.0))
+  const m2: vec3 = vec3(mini(uv, 0.72, 2.0))
+  c = vec3(mix(c, deeper(0.3), max(m1.y, m2.y) * 0.72))
+  return vec3(c + mix(mix(hueB, hueA, m1.z), hueC, 0.25) * m1.x * 0.9 + mix(mix(hueB, hueA, m2.z), hueC, 0.25) * m2.x * 0.9)
 }
 
 export default shader({ fps: 30, passes: [picture(p => {

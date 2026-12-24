@@ -99,8 +99,8 @@ function photoSvg(value) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="${colors[0]}"/><g fill="none" stroke-width="1.04" transform="translate(0 .5)">${lines}</g></svg>`
 }
 
-/** points: a chart's heights from 0 to 1, oldest first. */
-export function sceneSvg(mode, isStill = false, points) {
+/** points: a chart's heights from 0 to 1, oldest first. sides: up to two more charts, drawn small. */
+export function sceneSvg(mode, isStill = false, points, sides = []) {
   if (mode.scene === 'photo' && isPhoto(mode.photo)) return photoSvg(mode.photo)
   const lights = LIGHTS[mode.scene] ?? []
   const defs = lights.map(([key,,,,, share], i) => `<radialGradient id="l${i}"><stop stop-color="${mode[key]}" stop-opacity="${share}"/><stop offset="1" stop-color="${mode[key]}" stop-opacity="0"/></radialGradient>`).join('')
@@ -110,7 +110,10 @@ export function sceneSvg(mode, isStill = false, points) {
   const shapes = ART[mode.scene]?.(mode, mix(mode.page, '#000000', 0.45), series) ?? ''
   // a chart's numbers ride in a gray strip, which the moving shader reads left to right
   const gray = v => { const n = Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 255); return `rgb(${n},${n},${n})` }
-  const data = isStill || mode.scene !== 'chart' ? '' : `<linearGradient id="d">${series.map((v, i) => `<stop offset="${Math.round(i / (series.length - 1) * 10000) / 10000}" stop-color="${gray(v)}"/>`).join('')}</linearGradient>`
+  // three thin rows: the big chart lowest, then the small ones; a small one that is absent stays black
+  const rows = isStill || mode.scene !== 'chart' ? [] : [series, ...[0, 1].map(i => (Array.isArray(sides[i]) && sides[i].length > 1 ? sides[i].map(v => 0.08 + 0.92 * v) : [0, 0]))]
+  const data = rows.map((row, r) => `<linearGradient id="d${r}">${row.map((v, i) => `<stop offset="${Math.round(i / (row.length - 1) * 10000) / 10000}" stop-color="${gray(v)}"/>`).join('')}</linearGradient>`).join('')
+  const strips = rows.map((_, r) => `<rect y="${980 - r * 8}" width="1600" height="8" fill="url(#d${r})"/>`).join('')
   const strip = isStill || !art ? '' : ['page', 'accent', 'accent2', 'accent3'].map((key, i) => `<rect x="${i * 400}" y="988" width="400" height="12" fill="${mode[key]}"/>`).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><defs>${defs}${data}</defs><rect width="1600" height="1000" fill="${mode.page}"/>${art}${planet}${shapes}${data && '<rect y="968" width="1600" height="20" fill="url(#d)"/>'}${strip}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><defs>${defs}${data}</defs><rect width="1600" height="1000" fill="${mode.page}"/>${art}${planet}${shapes}${strips}${strip}</svg>`
 }

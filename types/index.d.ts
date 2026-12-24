@@ -13,7 +13,7 @@ export type Font = 'sans' | 'serif' | 'mono' | 'cursive'
 export type Live = string // a coin or share by its short name, or 'newyear'
 export type Span = '1d' | '2d' | '1m'
 /** The chart the background draws: its heights from 0 to 1, oldest first, and what it is of. */
-export type Graph = { of: string; points: number[]; change: number }
+export type Graph = { of: string; points: number[]; change: number; sides: number[][] }
 /** The last prices the website gave, by block. */
 export type Ticks = { [key: string]: { price: number; change: number } }
 export type Mode = {
