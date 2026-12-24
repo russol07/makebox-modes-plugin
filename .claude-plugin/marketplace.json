@@ -1,6 +1,6 @@
 {
   "name": "makebox-modes",
-  "description": "Themes for Claude Code Desktop by MakeBox: personalize how Claude Code looks.",
+  "description": "Modify Your Claude Code Desktop by MakeBox: personalize how Claude Code looks.",
   "owner": {
     "name": "MakeBox AI",
     "email": "sales@makebox.ai"
@@ -9,7 +9,7 @@
     {
       "name": "makebox-modes",
       "source": "./",
-      "description": "Create your own look for Claude Code in the Claude desktop app: 35 designs with moving backgrounds, or a theme of your own with your colors, logo, sound, buttons and links."
+      "description": "Customize how Claude Code looks in the Claude desktop app: 35 themes with moving backgrounds, or your own design with your colors, logo, sound, buttons and links."
     }
   ]
 }
