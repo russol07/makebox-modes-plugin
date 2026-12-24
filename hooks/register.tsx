@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Hex, Library, Mode, ModeButton, Size, SyncView, Ticks } from '../types'
+import type { Hex, Library, Mode, ModeButton, Size, Graph, Span, SyncView, Ticks } from '../types'
 import { lookOf, SCENE } from './look'
-import { cleanMode, inkOn, LIVE, liveWords } from './modes.js'
+import { cleanMode, inkOn, LIVE, liveWords, SPAN_NAME, SPANS } from './modes.js'
 import { SCENES, sceneSvg } from './scenes.js'
 import { SERVER } from './server.js'
 
@@ -30,6 +30,10 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 // ---- The menu here and the menu on the website are kept the same. Only designs travel: never messages, files or names.
 
 const ticks = atom({ plugin: 'makebox-modes', key: 'ticks' } as const, {} as Ticks, { shape: 'ticks-1' })
+const graph = atom({ plugin: 'makebox-modes', key: 'graph' } as const, { of: '', points: [], change: 0 } as Graph, { shape: 'graph-1' })
+// The span the person picked in this chat; empty means the design's own.
+const span = atom({ plugin: 'makebox-modes', key: 'span' } as const, '', { shape: 'span-1' })
+const spanOf = (mode: Mode, picked: string): Span => (SPANS.includes(picked as Span) ? picked as Span : mode.chart?.span ?? '1d')
 
 const KEY = 'sync-v1', ASKED = 'sync-asked-v1'
 type Link = { token: string; version: number; at: number; isBehind: boolean; isPaused?: boolean; readyId?: string }
@@ -204,19 +208,36 @@ async function refreshMenu($: EngineInterface, isNow = false): Promise<void> {
   if (state !== 'asking' && state !== real) await showView($, { state: real, code: '', url: '' })
 }
 
-/** The prices for the live blocks of this chat's design. Asked only when the design has such a block. */
+/** The prices and the chart of this chat's design. Asked only when the design shows them. */
 async function refreshTicksHere($: EngineInterface): Promise<void> {
   const mode = byId(await read($, library), await read($, current))
-  if (!mode?.live?.some(key => key !== 'newyear')) return
-  const got = await callWebsite($, 'GET', '/api/ticker')
-  const given = got.status === 200 && got.body.prices && typeof got.body.prices === 'object' ? got.body.prices : undefined
-  if (!given) return
-  const good: Ticks = {}
-  for (const key of LIVE) {
-    const price = Number(given[key]?.price), change = Number(given[key]?.change)
-    if (price > 0 && Number.isFinite(change)) good[key] = { price, change }
+  const names = (mode?.live ?? []).filter(key => key !== 'newyear')
+  if (names.length > 0) {
+    const got = await callWebsite($, 'GET', `/api/ticker?s=${names.join(',')}`)
+    const given = got.status === 200 && got.body.prices && typeof got.body.prices === 'object' ? got.body.prices : {}
+    const good: Ticks = {}
+    for (const key of names) {
+      const price = Number(given[key]?.price), change = Number(given[key]?.change)
+      if (price > 0 && Number.isFinite(change)) good[key] = { price, change }
+    }
+    if (got.status === 200 && JSON.stringify(good) !== JSON.stringify(await read($, ticks))) await update($, ticks, () => good)
   }
-  if (JSON.stringify(good) !== JSON.stringify(await read($, ticks))) await update($, ticks, () => good)
+  if (mode?.scene !== 'chart' || !mode.chart) return
+  const picked = spanOf(mode, await read($, span)), of = `${mode.chart.sym} ${picked}`
+  const got = await callWebsite($, 'GET', `/api/chart?s=${mode.chart.sym}&span=${picked}`)
+  const points = Array.isArray(got.body.points) ? got.body.points.slice(0, 200).map(Number) : []
+  if (got.status !== 200 || points.length < 2 || points.some((v: number) => !(v >= 0 && v <= 1))) return
+  const next: Graph = { of, points, change: Number(got.body.change) || 0 }
+  if (JSON.stringify(next) !== JSON.stringify(await read($, graph))) await update($, graph, () => next)
+}
+
+/** The next span of the chart, for this chat only. */
+async function turnSpanHere($: EngineInterface): Promise<void> {
+  const mode = byId(await read($, library), await read($, current))
+  if (!mode?.chart) return
+  const now = spanOf(mode, await read($, span))
+  await update($, span, () => SPANS[(SPANS.indexOf(now) + 1) % SPANS.length], { lasts: 'transcript' })
+  await refreshTicksHere($)
 }
 
 async function disconnectHere($: EngineInterface): Promise<void> {
@@ -345,7 +366,8 @@ const modeSchema = {
     noteUrl: { type: 'string', description: 'Optional https address the note opens' },
     noteColor: { type: 'string', description: 'Optional note color, #rrggbb' },
     noteSize: { type: 'string', enum: ['s', 'm', 'l'] },
-    live: { type: 'array', maxItems: 4, description: 'Live blocks shown above the message box: prices of btc, eth, sol, spx (S&P 500), tsla, nvda, or newyear for the days left to the New Year. Add only when the person asks.', items: { type: 'string', enum: [...LIVE] } },
+    live: { type: 'array', maxItems: 4, description: `Live blocks shown above the message box: the price of any coin traded for dollars by its short name (btc, eth, doge), of ${LIVE.slice(3, 6).join(', ')} (spx is the S&P 500), or newyear for the days left to the New Year. Add only when the person asks.`, items: { type: 'string' } },
+    chart: { type: 'object', description: 'With scene "chart": the real price chart drawn as the background. sym is a coin or share short name such as btc or spx; span is 1d (24 hours), 2d (48 hours) or 1m (a month).', properties: { sym: { type: 'string' }, span: { type: 'string', enum: [...SPANS] } }, required: ['sym'] },
     buttons: {
       type: 'array', maxItems: 6,
       description: 'link opens an https url; prompt puts text in the message box; form asks for a word and puts it in place of {text}',
@@ -428,7 +450,9 @@ export const register: Register = on => {
     const mode = byId(await read($, library), await read($, current))
     if (!mode) return next(e)
     const { Shader, Svg } = $.ui.resolve(e)
-    const still = <Svg source={sceneSvg(mode)} alt={`${mode.name} background`} />
+    const drawn = await read($, graph)
+    const points = mode.chart && drawn.of.startsWith(`${mode.chart.sym} `) ? drawn.points : undefined
+    const still = <Svg source={sceneSvg(mode, false, points)} alt={`${mode.name} background`} />
     // The app reads each path from the source, so every effect is written out.
     switch (mode.scene) {
       case 'horizon': return <Shader module="./fx/horizon.ts">{still}</Shader>
@@ -460,6 +484,7 @@ export const register: Register = on => {
       case 'ornaments': return <Shader module="./fx/ornaments.ts">{still}</Shader>
       case 'warp': return <Shader module="./fx/warp.ts">{still}</Shader>
       case 'market': return <Shader module="./fx/market.ts">{still}</Shader>
+      case 'chart': return <Shader module="./fx/chart.ts">{still}</Shader>
       case 'photo': return <Shader module="./fx/photo.ts">{still}</Shader>
       default: return still
     }
@@ -509,6 +534,7 @@ export const register: Register = on => {
         </Box>
       )
     }
+    const picked = await read($, span)
     const seen = await read($, ticks), now = mode?.live?.includes('newyear') ? await $.clock.now() : 0
     const liveBlocks = () => (mode?.live ?? []).map(key => {
       const words = liveWords(key, seen[key], now)
@@ -536,6 +562,7 @@ export const register: Register = on => {
           : b.type === 'form' ? <Input key={`b${i}`} label={b.label} placeholder="Type and press Enter" submitLabel="add" onSubmit={typed => void pressButton($, b, typed)} />
           : b.color || b.size ? <Button key={`b${i}`} label={b.label} plain onPress={() => void pressButton($, b)}>{chip(b.label, b.color ?? mode.bubble, b.size)}</Button>
           : <Button key={`b${i}`} label={b.label} onPress={() => void pressButton($, b)} />)}
+        {mode?.scene === 'chart' && mode.chart ? <Button key="span" label={`${mode.chart.sym.toUpperCase()} · ${SPAN_NAME[spanOf(mode, picked)]}`} onPress={() => void turnSpanHere($)} /> : null}
         {liveBlocks()}
         {note()}
       </Box>

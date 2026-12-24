@@ -1,13 +1,15 @@
 # Modify Your Claude Code Desktop by MakeBox
 
-Customize how Claude Code looks in the Claude desktop app. Choose from 38 ready themes with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
+Customize how Claude Code looks in the Claude desktop app. Choose from 39 ready themes with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
 
 ## What you can do
 
 - **Change the look in one click.** Black hole, galaxy, neon city, mountains, sakura, rainy window, New Year, plain designs for work, and more.
 - **Create your own design.** Pick brand colors, a background, your logo and a font, or just tell Claude what you want.
 - **Add your own buttons.** A button puts a ready request in the message box, asks you for a word first, or opens your link. You always press Enter yourself.
-- **Live blocks.** A design can show prices above the message box (Bitcoin, Ethereum, Solana, S&P 500, Tesla, Nvidia) or the days left to the New Year. Prices are for a quick look only: they can be late or wrong, and they are not financial advice.
+- **Live blocks.** A design can show prices above the message box, for any coin traded for dollars and for the S&P 500, Tesla, Nvidia and a few more shares, or the days left to the New Year.
+- **A real chart as the background.** Pick a coin or a share and a span of 24 hours, 48 hours or a month. The background draws the real price and keeps drawing as it moves. A button above the message box changes the span.
+- Prices and charts are for a quick look only: they can be late or wrong, and they are not financial advice.
 - **Edit on a website, see it in Claude.** A design you add or change on the website shows in the menu within half a minute.
 - **A different look for each chat,** or one look for all new chats.
 
@@ -56,7 +58,7 @@ No tool deletes anything, sends messages, publishes, or spends money.
 - It draws three things: the background, the row above the message box and the `/mode` pane.
 - A button of a design only puts its text in the message box. The plugin never sends it and never reads what is already there.
 - It runs no programs, reads no files and no environment variables, and downloads no code. All backgrounds are inside the plugin.
-- Prices for live blocks come from the same address, modes.makebox.ai, about once a minute, and only while the design in the chat has such a block. Nothing about you or your chat is sent for them.
+- Prices and charts come from the same address, modes.makebox.ai, about once a minute, and only while the design in the chat shows them. The plugin sends only the short names of the coins and shares in that design, nothing about you or your chat.
 - What comes from the website is checked field by field as a design: colors, names, texts and https links. Anything else is dropped.
 
 ## Data and privacy

@@ -4,10 +4,13 @@
 import { mix } from './color.js'
 
 export const SCENES = ['horizon', 'aurora', 'sea', 'glass', 'liquid', 'silk', 'neural', 'rays', 'grain', 'smoke',
-  'blackhole', 'spiral', 'planet', 'synth', 'skyline', 'peaks', 'winter', 'newyear', 'sakura', 'bokeh', 'window', 'reef', 'chrome', 'contour', 'halftone', 'lava', 'ornaments', 'warp', 'market', 'photo', 'none']
+  'blackhole', 'spiral', 'planet', 'synth', 'skyline', 'peaks', 'winter', 'newyear', 'sakura', 'bokeh', 'window', 'reef', 'chrome', 'contour', 'halftone', 'lava', 'ornaments', 'warp', 'market', 'chart', 'photo', 'none']
 
 // [color, center x, center y, radius x, radius y, strength], on a 1600 by 1000 picture
+// What a chart shows before its real numbers arrive, and in small previews.
+export const SAMPLE = Array.from({ length: 96 }, (_, i) => Math.round(Math.min(1, Math.max(0, 0.42 + 0.26 * Math.sin(i / 8) + 0.12 * Math.sin(i / 2.7 + 1) + i / 190 - 0.12)) * 1000) / 1000)
 const LIGHTS = {
+  chart: [['accent', 800, 420, 1100, 300, 0.28], ['accent3', 1500, 300, 200, 160, 0.5]],
   ornaments: [['accent', 260, 300, 420, 360, 0.5], ['accent3', 1180, 260, 380, 320, 0.5], ['accent2', 1400, 700, 520, 420, 0.45]],
   warp: [['accent2', 800, 480, 1100, 760, 0.55], ['accent', 800, 480, 520, 380, 0.5], ['accent3', 800, 480, 150, 110, 0.95]],
   market: [['accent3', 800, 600, 900, 260, 0.3], ['accent', 800, 820, 1200, 300, 0.3]],
@@ -46,6 +49,7 @@ const spots = (list, fill, share) => list.map(([x, y, r]) => disc(x, y, r, fill,
 const SPOTS = [[180, 820, 90], [420, 640, 60], [650, 880, 110], [900, 700, 70], [1130, 840, 95], [1390, 610, 80], [1500, 900, 60], [300, 420, 45], [1240, 380, 50]]
 const DOTS = [[90, 120, 4], [260, 300, 3], [380, 90, 5], [520, 240, 3], [640, 420, 4], [150, 520, 4], [760, 130, 3], [1180, 90, 4], [1330, 260, 3], [1500, 140, 5], [1460, 470, 4], [420, 700, 3], [860, 640, 3]]
 const ART = {
+  chart: (m, dark, points) => { const line = points.map((v, i) => `${Math.round(i / (points.length - 1) * 1504)} ${Math.round(600 - v * 420)}`).join('L'); return `<path d="M${line}L1504 700H0Z" fill="${m.accent}" opacity=".14"/><path d="M${line}" fill="none" stroke="${m.accent}" stroke-width="5"/>${disc(1504, Math.round(600 - points.at(-1) * 420), 11, m.accent3)}<rect y="700" width="1600" height="300" fill="${dark}"/>` },
   ornaments: m => [[190, 250, 78, m.accent], [990, 345, 88, m.accent2], [1440, 280, 100, m.accent]].map(([x, y, r, fill]) => `<rect x="${x - 1}" width="3" height="${y - r}" fill="${m.accent3}" opacity=".7"/>` + disc(x, y, r, fill) + `<rect x="${x - r}" y="${y - 9}" width="${r * 2}" height="18" fill="${m.accent3}" opacity=".85"/>` + disc(x - r * 0.3, y - r * 0.36, r * 0.14, '#ffffff', 0.8)).join(''),
   warp: m => [520, 360, 230, 130, 60].map((r, i) => `<circle cx="800" cy="480" r="${r}" fill="none" stroke="${i % 2 ? m.accent : m.accent2}" stroke-width="${3 + r / 90}" opacity="${0.25 + i * 0.12}"/>`).join(''),
   market: (m, dark) => `<path d="M0 420L200 380 420 400 640 330 860 350 1080 270 1300 300 1600 220" fill="none" stroke="${m.accent3}" stroke-width="5" opacity=".8"/><rect y="600" width="1600" height="400" fill="${dark}"/>` + Array.from({ length: 14 }, (_, i) => { const up = (i * 7) % 3 !== 0, h = 90 + ((i * 53) % 190); return `<rect x="${60 + i * 110}" y="${640 - h}" width="56" height="${h}" fill="${up ? m.accent : m.accent2}"/><rect x="${85 + i * 110}" y="${610 - h}" width="6" height="${h + 60}" fill="${up ? m.accent : m.accent2}"/>` }).join(''),
@@ -95,13 +99,18 @@ function photoSvg(value) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><rect width="160" height="100" fill="${colors[0]}"/><g fill="none" stroke-width="1.04" transform="translate(0 .5)">${lines}</g></svg>`
 }
 
-export function sceneSvg(mode, isStill = false) {
+/** points: a chart's heights from 0 to 1, oldest first. */
+export function sceneSvg(mode, isStill = false, points) {
   if (mode.scene === 'photo' && isPhoto(mode.photo)) return photoSvg(mode.photo)
   const lights = LIGHTS[mode.scene] ?? []
   const defs = lights.map(([key,,,,, share], i) => `<radialGradient id="l${i}"><stop stop-color="${mode[key]}" stop-opacity="${share}"/><stop offset="1" stop-color="${mode[key]}" stop-opacity="0"/></radialGradient>`).join('')
   const art = lights.map(([, x, y, rx, ry], i) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#l${i})"/>`).join('')
   const planet = mode.scene === 'horizon' ? `<ellipse cx="800" cy="2060" rx="2100" ry="1340" fill="${mix(mode.page, '#000000', 0.4)}"/>` : ''
-  const shapes = ART[mode.scene]?.(mode, mix(mode.page, '#000000', 0.45)) ?? ''
+  const series = Array.isArray(points) && points.length > 1 ? points : SAMPLE
+  const shapes = ART[mode.scene]?.(mode, mix(mode.page, '#000000', 0.45), series) ?? ''
+  // a chart's numbers ride in a gray strip, which the moving shader reads left to right
+  const gray = v => { const n = Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 255); return `rgb(${n},${n},${n})` }
+  const data = isStill || mode.scene !== 'chart' ? '' : `<linearGradient id="d">${series.map((v, i) => `<stop offset="${Math.round(i / (series.length - 1) * 10000) / 10000}" stop-color="${gray(v)}"/>`).join('')}</linearGradient>`
   const strip = isStill || !art ? '' : ['page', 'accent', 'accent2', 'accent3'].map((key, i) => `<rect x="${i * 400}" y="988" width="400" height="12" fill="${mode[key]}"/>`).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><defs>${defs}</defs><rect width="1600" height="1000" fill="${mode.page}"/>${art}${planet}${shapes}${strip}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none"><defs>${defs}${data}</defs><rect width="1600" height="1000" fill="${mode.page}"/>${art}${planet}${shapes}${data && '<rect y="968" width="1600" height="20" fill="url(#d)"/>'}${strip}</svg>`
 }

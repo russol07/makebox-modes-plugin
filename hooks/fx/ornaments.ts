@@ -65,9 +65,10 @@ const draw = (uv: vec2, wide: number, t: number): vec3 => {
   c = vec3(c + glows(p, t, 2.2, 1.0) * 0.4 + glows(vec2(p + 4.0), t, 3.6, 2.0) * 0.28 + glows(vec2(p + 9.0), t, 6.0, 3.0) * 0.2)
   for (let i = 0; i < 3; i++) {
     const sway: number = 0.06 * sin(t * 0.7 + i * 2.1)
-    const bx: number = wide * (0.77 * i - 0.19 * i * i - 0.38)
+    const fit: number = clamp(wide / 1.4, 0.55, 1.0)
+    const bx: number = clamp(wide * (0.77 * i - 0.19 * i * i - 0.38), 0.16 - wide * 0.5, wide * 0.5 - 0.16)
     const rope: number = 0.2 + 0.16 * fract(i * 0.61 + 0.3)
-    const r: number = 0.075 + 0.03 * fract(i * 0.43 + 0.1) * 2.0
+    const r: number = (0.075 + 0.03 * fract(i * 0.43 + 0.1) * 2.0) * fit
     const mid: vec2 = vec2(bx + rope * sway, 1.0 - rope)
     const q: vec2 = vec2(p.x - mid.x, p.y - mid.y)
     const d: number = length(q)

@@ -75,7 +75,7 @@ const draw = (uv: vec2, wide: number, t: number): vec3 => {
   c = vec3(mix(c, mix(page, hueB, 0.42), max(pines(p.x + 3.0, p.y - g1 + 0.02, 12.0, 0.17, 1.0), 1.0 - smoothstep(g1 - 0.002, g1 + 0.002, p.y))))
   const g2: number = 0.12 + 0.07 * noise(vec2(p.x * 1.7 + 4.0, 2.0))
   c = vec3(mix(c, mix(mix(hueC, hueB, 0.62), page, 0.42 - 0.3 * smoothstep(0.0, 0.16, g2 - p.y)), 1.0 - smoothstep(g2 - 0.002, g2 + 0.002, p.y)))
-  const tx: number = p.x - wide * 0.38
+  const tx: number = p.x - min(wide * 0.38, wide * 0.5 - 0.2)
   const ty: number = p.y - 0.12
   const down: number = 0.5 - ty
   const saw: number = fract(down / 0.5 * 5.0)

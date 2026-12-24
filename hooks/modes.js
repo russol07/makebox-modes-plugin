@@ -13,7 +13,11 @@ const OLD_SCENES = {
 }
 export const SIZES = ['s', 'm', 'l']
 // Live blocks in the row above the message box: prices from our website, and days to the New Year.
+// These are the ones offered by name; any coin traded for dollars works too.
 export const LIVE = ['btc', 'eth', 'sol', 'spx', 'tsla', 'nvda', 'newyear']
+export const SPANS = ['1d', '2d', '1m']
+export const SPAN_NAME = { '1d': '24h', '2d': '48h', '1m': 'Month' }
+export const SYMBOL = /^[a-z0-9]{2,10}$/
 const LIVE_NAME = { btc: 'BTC', eth: 'ETH', sol: 'SOL', spx: 'S&P 500', tsla: 'TSLA', nvda: 'NVDA' }
 
 /** One live block as words: its name, its value, and its move if it has one. */
@@ -24,10 +28,11 @@ export function liveWords(key, tick, now) {
     const days = Math.ceil((new Date(next, 0, 1).getTime() - now) / 86_400_000)
     return { name: `${days} ${days === 1 ? 'day' : 'days'} to ${next}`, value: '' }
   }
-  if (!tick) return { name: LIVE_NAME[key], value: '…' }
-  const digits = tick.price >= 1000 ? 0 : 2, sign = key === 'spx' ? '' : '$'
-  const value = sign + tick.price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
-  return { name: LIVE_NAME[key], value, move: `${tick.change < 0 ? '▼' : '▲'} ${Math.abs(tick.change).toFixed(2)}%`, isUp: tick.change >= 0 }
+  const name = LIVE_NAME[key] ?? key.toUpperCase()
+  if (!tick) return { name, value: '…' }
+  const digits = tick.price >= 1000 ? 0 : tick.price >= 1 ? 2 : 4, sign = key === 'spx' ? '' : '$'
+  const value = sign + (tick.price >= 1 ? tick.price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : String(Number(tick.price.toPrecision(3))))
+  return { name, value, move: `${tick.change < 0 ? '▼' : '▲'} ${Math.abs(tick.change).toFixed(2)}%`, isUp: tick.change >= 0 }
 }
 const LOGO_MAX = 40000
 
@@ -98,7 +103,9 @@ export function cleanMode(raw) {
   if (raw.noteUrl && !noteUrl) return { error: 'The link of the note does not look right.' }
   const noteStyle = styled(raw.noteColor, raw.noteSize)
   if (noteStyle.color && contrast(raw.page, noteStyle.color) < 3) return { error: 'The note is hard to read in this color.' }
-  const live = [...new Set(Array.isArray(raw.live) ? raw.live : [])].filter(key => LIVE.includes(key)).slice(0, 4)
+  const live = [...new Set((Array.isArray(raw.live) ? raw.live : []).map(key => String(key).toLowerCase()))].filter(key => SYMBOL.test(key)).slice(0, 4)
+  const sym = String(raw.chart?.sym ?? '').toLowerCase()
+  const chart = SYMBOL.test(sym) ? { sym, span: SPANS.includes(raw.chart.span) ? raw.chart.span : '1d' } : undefined
   const pick = (value, from) => (from.includes(value) ? value : from[0])
   const slug = line(raw.id || name, 40).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
   const mode = {
@@ -108,7 +115,7 @@ export function cleanMode(raw) {
     scene: pick(OLD_SCENES[raw.scene] ?? raw.scene, SCENES), sound: pick(raw.sound, SOUNDS), font: pick(raw.font, FONTS),
     radius: Math.min(24, Math.max(0, Math.round(Number(raw.radius) || 0))),
     note: line(raw.note, 80), logo, buttons,
-    ...(raw.scene === 'photo' ? { photo: raw.photo } : {}), ...(live.length ? { live } : {}),
+    ...(raw.scene === 'photo' ? { photo: raw.photo } : {}), ...(live.length ? { live } : {}), ...(chart ? { chart } : {}),
     ...(noteUrl ? { noteUrl } : {}), ...(noteStyle.color ? { noteColor: noteStyle.color } : {}), ...(noteStyle.size ? { noteSize: noteStyle.size } : {}),
   }
   return { mode }

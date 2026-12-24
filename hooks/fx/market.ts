@@ -61,7 +61,7 @@ const draw = (uv: vec2, wide: number, t: number): vec3 => {
     const cx: number = p.x / s * 7.0 + t * 0.035 * (i + 1.0) + i * 17.0
     const up: vec2 = vec2(candle(cx, uv.y - base, s, i * 4.0 + 2.0))
     const dn: vec2 = vec2(candle(cx, base - uv.y, s, i * 4.0 + 2.0))
-    const far: number = 0.16 + 0.1 * i + 0.32 * i * i
+    const far: number = 0.2 + 0.2 * i + 0.1 * i * i
     const tall: number = clamp((uv.y - base) / (0.3 * s), 0.0, 1.0)
     c = vec3(mix(c, mix(hueB, hueA, up.y) * far * (0.7 + 0.6 * tall), up.x * smoothstep(0.0, 0.002, uv.y - base)))
     c = vec3(c + mix(hueB, hueA, dn.y) * dn.x * smoothstep(0.0, 0.002, base - uv.y) * exp(0.0 - (base - uv.y) * 9.0) * 0.4 * far)
