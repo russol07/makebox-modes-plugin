@@ -12,6 +12,23 @@ const OLD_SCENES = {
   mesh: 'liquid', dunes: 'grain', ocean: 'sea', galaxy: 'neural', neon: 'horizon', orbits: 'horizon', bars: 'rays', rain: 'smoke', city: 'rays', paper: 'none',
 }
 export const SIZES = ['s', 'm', 'l']
+// Live blocks in the row above the message box: prices from our website, and days to the New Year.
+export const LIVE = ['btc', 'eth', 'sol', 'spx', 'tsla', 'nvda', 'newyear']
+const LIVE_NAME = { btc: 'BTC', eth: 'ETH', sol: 'SOL', spx: 'S&P 500', tsla: 'TSLA', nvda: 'NVDA' }
+
+/** One live block as words: its name, its value, and its move if it has one. */
+export function liveWords(key, tick, now) {
+  if (key === 'newyear') {
+    const day = new Date(now), next = day.getFullYear() + 1
+    if (day.getMonth() === 0 && day.getDate() === 1) return { name: `Happy ${day.getFullYear()}!`, value: '' }
+    const days = Math.ceil((new Date(next, 0, 1).getTime() - now) / 86_400_000)
+    return { name: `${days} ${days === 1 ? 'day' : 'days'} to ${next}`, value: '' }
+  }
+  if (!tick) return { name: LIVE_NAME[key], value: '…' }
+  const digits = tick.price >= 1000 ? 0 : 2, sign = key === 'spx' ? '' : '$'
+  const value = sign + tick.price.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return { name: LIVE_NAME[key], value, move: `${tick.change < 0 ? '▼' : '▲'} ${Math.abs(tick.change).toFixed(2)}%`, isUp: tick.change >= 0 }
+}
 const LOGO_MAX = 40000
 
 export function surfaces(mode) {
@@ -81,6 +98,7 @@ export function cleanMode(raw) {
   if (raw.noteUrl && !noteUrl) return { error: 'The link of the note does not look right.' }
   const noteStyle = styled(raw.noteColor, raw.noteSize)
   if (noteStyle.color && contrast(raw.page, noteStyle.color) < 3) return { error: 'The note is hard to read in this color.' }
+  const live = [...new Set(Array.isArray(raw.live) ? raw.live : [])].filter(key => LIVE.includes(key)).slice(0, 4)
   const pick = (value, from) => (from.includes(value) ? value : from[0])
   const slug = line(raw.id || name, 40).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
   const mode = {
@@ -90,7 +108,7 @@ export function cleanMode(raw) {
     scene: pick(OLD_SCENES[raw.scene] ?? raw.scene, SCENES), sound: pick(raw.sound, SOUNDS), font: pick(raw.font, FONTS),
     radius: Math.min(24, Math.max(0, Math.round(Number(raw.radius) || 0))),
     note: line(raw.note, 80), logo, buttons,
-    ...(raw.scene === 'photo' ? { photo: raw.photo } : {}),
+    ...(raw.scene === 'photo' ? { photo: raw.photo } : {}), ...(live.length ? { live } : {}),
     ...(noteUrl ? { noteUrl } : {}), ...(noteStyle.color ? { noteColor: noteStyle.color } : {}), ...(noteStyle.size ? { noteSize: noteStyle.size } : {}),
   }
   return { mode }

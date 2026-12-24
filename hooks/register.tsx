@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Hex, Library, Mode, ModeButton, Size, SyncView } from '../types'
+import type { Hex, Library, Mode, ModeButton, Size, SyncView, Ticks } from '../types'
 import { lookOf, SCENE } from './look'
-import { cleanMode, inkOn } from './modes.js'
+import { cleanMode, inkOn, LIVE, liveWords } from './modes.js'
 import { SCENES, sceneSvg } from './scenes.js'
 import { SERVER } from './server.js'
 
@@ -28,6 +28,8 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 // Everything that touches Claude Code stays in this one file, so that the plugin directory can follow each call.
 
 // ---- The menu here and the menu on the website are kept the same. Only designs travel: never messages, files or names.
+
+const ticks = atom({ plugin: 'makebox-modes', key: 'ticks' } as const, {} as Ticks, { shape: 'ticks-1' })
 
 const KEY = 'sync-v1', ASKED = 'sync-asked-v1'
 type Link = { token: string; version: number; at: number; isBehind: boolean; isPaused?: boolean; readyId?: string }
@@ -202,6 +204,21 @@ async function refreshMenu($: EngineInterface, isNow = false): Promise<void> {
   if (state !== 'asking' && state !== real) await showView($, { state: real, code: '', url: '' })
 }
 
+/** The prices for the live blocks of this chat's design. Asked only when the design has such a block. */
+async function refreshTicksHere($: EngineInterface): Promise<void> {
+  const mode = byId(await read($, library), await read($, current))
+  if (!mode?.live?.some(key => key !== 'newyear')) return
+  const got = await callWebsite($, 'GET', '/api/ticker')
+  const given = got.status === 200 && got.body.prices && typeof got.body.prices === 'object' ? got.body.prices : undefined
+  if (!given) return
+  const good: Ticks = {}
+  for (const key of LIVE) {
+    const price = Number(given[key]?.price), change = Number(given[key]?.change)
+    if (price > 0 && Number.isFinite(change)) good[key] = { price, change }
+  }
+  if (JSON.stringify(good) !== JSON.stringify(await read($, ticks))) await update($, ticks, () => good)
+}
+
 async function disconnectHere($: EngineInterface): Promise<void> {
   await keepLibraryHere($, await leaveWebsite($, await readSavedLibrary($)))
   await showView($, { state: 'off', code: '', url: '' })
@@ -255,6 +272,7 @@ async function chooseDesign($: EngineInterface, id: string): Promise<string> {
   }
   const problem = await putLookOn($, mode)
   await update($, current, () => id, { lasts: 'transcript' })
+  await refreshTicksHere($)
   return problem ?? `${mode.name} is on in this chat.`
 }
 
@@ -327,6 +345,7 @@ const modeSchema = {
     noteUrl: { type: 'string', description: 'Optional https address the note opens' },
     noteColor: { type: 'string', description: 'Optional note color, #rrggbb' },
     noteSize: { type: 'string', enum: ['s', 'm', 'l'] },
+    live: { type: 'array', maxItems: 4, description: 'Live blocks shown above the message box: prices of btc, eth, sol, spx (S&P 500), tsla, nvda, or newyear for the days left to the New Year. Add only when the person asks.', items: { type: 'string', enum: [...LIVE] } },
     buttons: {
       type: 'array', maxItems: 6,
       description: 'link opens an https url; prompt puts text in the message box; form asks for a word and puts it in place of {text}',
@@ -357,6 +376,8 @@ export const register: Register = on => {
     // A chat never waits for the website: the look goes on from what is here, news comes after.
     $.clock.after(1000, () => refreshMenu($, true))
     $.clock.every(10_000, () => refreshMenu($))
+    $.clock.after(2000, () => refreshTicksHere($))
+    $.clock.every(60_000, () => refreshTicksHere($))
     const kept = await read($, current)
     const id = kept || lib.everywhere
     const mode = id === OFF ? undefined : byId(lib, id)
@@ -436,6 +457,9 @@ export const register: Register = on => {
       case 'contour': return <Shader module="./fx/contour.ts">{still}</Shader>
       case 'halftone': return <Shader module="./fx/halftone.ts">{still}</Shader>
       case 'lava': return <Shader module="./fx/lava.ts">{still}</Shader>
+      case 'ornaments': return <Shader module="./fx/ornaments.ts">{still}</Shader>
+      case 'warp': return <Shader module="./fx/warp.ts">{still}</Shader>
+      case 'market': return <Shader module="./fx/market.ts">{still}</Shader>
       case 'photo': return <Shader module="./fx/photo.ts">{still}</Shader>
       default: return still
     }
@@ -485,6 +509,17 @@ export const register: Register = on => {
         </Box>
       )
     }
+    const seen = await read($, ticks), now = mode?.live?.includes('newyear') ? await $.clock.now() : 0
+    const liveBlocks = () => (mode?.live ?? []).map(key => {
+      const words = liveWords(key, seen[key], now)
+      return (
+        <Text key={`live-${key}`} size="caption">
+          <Text weight="bold" color={key === 'newyear' ? mode?.accent3 : undefined}>{words.name}</Text>
+          {words.value ? ` ${words.value} ` : ''}
+          {words.move ? <Text color={words.isUp ? '#1fbf75' : '#f0506e'}>{words.move}</Text> : null}
+        </Text>
+      )
+    })
     const note = () => {
       if (!mode?.note) return null
       const words = <Text color={mode.noteColor} dimColor={!mode.noteColor} size={TEXT[mode.noteSize ?? 'm']}>{mode.note}</Text>
@@ -501,6 +536,7 @@ export const register: Register = on => {
           : b.type === 'form' ? <Input key={`b${i}`} label={b.label} placeholder="Type and press Enter" submitLabel="add" onSubmit={typed => void pressButton($, b, typed)} />
           : b.color || b.size ? <Button key={`b${i}`} label={b.label} plain onPress={() => void pressButton($, b)}>{chip(b.label, b.color ?? mode.bubble, b.size)}</Button>
           : <Button key={`b${i}`} label={b.label} onPress={() => void pressButton($, b)} />)}
+        {liveBlocks()}
         {note()}
       </Box>
     )

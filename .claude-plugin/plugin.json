@@ -1,8 +1,8 @@
 {
   "name": "makebox-modes",
   "displayName": "Modify Your Claude Code Desktop by MakeBox",
-  "version": "1.1.6",
-  "description": "Customize how Claude Code looks in the Claude desktop app: 35 themes with moving backgrounds, or your own design with your colors, logo, sound, buttons and links.",
+  "version": "1.2.0",
+  "description": "Customize how Claude Code looks in the Claude desktop app: 38 themes with moving backgrounds, or your own design with your colors, logo, sound, buttons and links.",
   "author": {
     "name": "MakeBox AI",
     "email": "sales@makebox.ai",

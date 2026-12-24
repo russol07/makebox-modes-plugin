@@ -4,10 +4,13 @@
 import { mix } from './color.js'
 
 export const SCENES = ['horizon', 'aurora', 'sea', 'glass', 'liquid', 'silk', 'neural', 'rays', 'grain', 'smoke',
-  'blackhole', 'spiral', 'planet', 'synth', 'skyline', 'peaks', 'winter', 'newyear', 'sakura', 'bokeh', 'window', 'reef', 'chrome', 'contour', 'halftone', 'lava', 'photo', 'none']
+  'blackhole', 'spiral', 'planet', 'synth', 'skyline', 'peaks', 'winter', 'newyear', 'sakura', 'bokeh', 'window', 'reef', 'chrome', 'contour', 'halftone', 'lava', 'ornaments', 'warp', 'market', 'photo', 'none']
 
 // [color, center x, center y, radius x, radius y, strength], on a 1600 by 1000 picture
 const LIGHTS = {
+  ornaments: [['accent', 260, 300, 420, 360, 0.5], ['accent3', 1180, 260, 380, 320, 0.5], ['accent2', 1400, 700, 520, 420, 0.45]],
+  warp: [['accent2', 800, 480, 1100, 760, 0.55], ['accent', 800, 480, 520, 380, 0.5], ['accent3', 800, 480, 150, 110, 0.95]],
+  market: [['accent3', 800, 600, 900, 260, 0.3], ['accent', 800, 820, 1200, 300, 0.3]],
   horizon: [['accent2', 800, 700, 1000, 620, 0.75], ['accent', 800, 720, 760, 260, 0.9], ['accent3', 800, 715, 520, 70, 0.9]],
   aurora: [['accent2', 500, 330, 900, 420, 0.7], ['accent', 620, 500, 900, 190, 0.85], ['accent3', 540, 540, 420, 60, 0.6]],
   sea: [['accent2', 800, 470, 1200, 360, 0.8], ['accent', 800, 540, 900, 170, 0.9], ['accent3', 800, 530, 190, 170, 0.95]],
@@ -43,6 +46,9 @@ const spots = (list, fill, share) => list.map(([x, y, r]) => disc(x, y, r, fill,
 const SPOTS = [[180, 820, 90], [420, 640, 60], [650, 880, 110], [900, 700, 70], [1130, 840, 95], [1390, 610, 80], [1500, 900, 60], [300, 420, 45], [1240, 380, 50]]
 const DOTS = [[90, 120, 4], [260, 300, 3], [380, 90, 5], [520, 240, 3], [640, 420, 4], [150, 520, 4], [760, 130, 3], [1180, 90, 4], [1330, 260, 3], [1500, 140, 5], [1460, 470, 4], [420, 700, 3], [860, 640, 3]]
 const ART = {
+  ornaments: m => [[190, 250, 78, m.accent], [990, 345, 88, m.accent2], [1440, 280, 100, m.accent]].map(([x, y, r, fill]) => `<rect x="${x - 1}" width="3" height="${y - r}" fill="${m.accent3}" opacity=".7"/>` + disc(x, y, r, fill) + `<rect x="${x - r}" y="${y - 9}" width="${r * 2}" height="18" fill="${m.accent3}" opacity=".85"/>` + disc(x - r * 0.3, y - r * 0.36, r * 0.14, '#ffffff', 0.8)).join(''),
+  warp: m => [520, 360, 230, 130, 60].map((r, i) => `<circle cx="800" cy="480" r="${r}" fill="none" stroke="${i % 2 ? m.accent : m.accent2}" stroke-width="${3 + r / 90}" opacity="${0.25 + i * 0.12}"/>`).join(''),
+  market: (m, dark) => `<path d="M0 420L200 380 420 400 640 330 860 350 1080 270 1300 300 1600 220" fill="none" stroke="${m.accent3}" stroke-width="5" opacity=".8"/><rect y="600" width="1600" height="400" fill="${dark}"/>` + Array.from({ length: 14 }, (_, i) => { const up = (i * 7) % 3 !== 0, h = 90 + ((i * 53) % 190); return `<rect x="${60 + i * 110}" y="${640 - h}" width="56" height="${h}" fill="${up ? m.accent : m.accent2}"/><rect x="${85 + i * 110}" y="${610 - h}" width="6" height="${h + 60}" fill="${up ? m.accent : m.accent2}"/>` }).join(''),
   blackhole: (m, dark) => spots(DOTS, m.accent3, 0.7) + disc(1056, 380, 150, m.accent3, 0.9) + disc(1056, 380, 138, dark) + `<ellipse cx="1056" cy="400" rx="430" ry="26" fill="${m.accent3}" opacity=".85"/>`,
   spiral: m => spots(DOTS, m.accent3, 0.8),
   planet: m => spots(DOTS, m.accent3, 0.8) + `<g transform="rotate(24 1120 360)">` + `<ellipse cx="1120" cy="360" rx="400" ry="96" fill="none" stroke="${m.accent3}" stroke-width="46" opacity=".75"/>` + disc(1120, 360, 190, m.accent) + `<path d="M930 360a190 190 0 0 0 380 0Z" fill="${m.accent2}" opacity=".6"/><path d="M720 360a400 96 0 0 0 800 0" fill="none" stroke="${m.accent3}" stroke-width="46" opacity=".9"/></g>`,
