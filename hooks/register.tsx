@@ -25,7 +25,7 @@ const allModes = (lib: Library) => [...lib.own, ...lib.ready.filter(m => !lib.ow
 const byId = (lib: Library, id: string) => allModes(lib).find(m => m.id === id)
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-// Everything that touches Claude Code stays in this one file, so that the plugin directory can read each call.
+// Everything that touches Claude Code stays in this one file, so that the plugin directory can follow each call.
 
 // ---- The menu here and the menu on the website are kept the same. Only designs travel: never messages, files or names.
 
@@ -35,7 +35,7 @@ type Menu = { own: unknown[]; list: string[] | null; version: number; ready?: un
 type Answer = { status: number; body: any }
 type Asked = { code: string; url: string; secret: string; until: number }
 
-async function call($: EngineInterface, method: string, path: string, token?: string, value?: unknown): Promise<Answer> {
+async function callWebsite($: EngineInterface, method: string, path: string, token?: string, value?: unknown): Promise<Answer> {
   try {
     const headers: Record<string, string> = { 'content-type': 'application/json' }
     if (token) headers.authorization = `Bearer ${token}`
@@ -44,24 +44,24 @@ async function call($: EngineInterface, method: string, path: string, token?: st
   } catch { return { status: 0, body: {} } }
 }
 
-async function readLink($: EngineInterface): Promise<Link | undefined> {
+async function readLinkHere($: EngineInterface): Promise<Link | undefined> {
   return (await $.store.get(KEY)) as Link | undefined
 }
-async function keep($: EngineInterface, link: Link): Promise<void> {
+async function keepLinkHere($: EngineInterface, link: Link): Promise<void> {
   await $.store.set(KEY, link)
 }
-async function isConnected($: EngineInterface): Promise<boolean> {
-  return Boolean((await readLink($))?.token)
+async function hasLink($: EngineInterface): Promise<boolean> {
+  return Boolean((await readLinkHere($))?.token)
 }
 
 /** Designs show here only with a plan. Without one they wait on the website. */
-async function isPaused($: EngineInterface): Promise<boolean> {
-  return Boolean((await readLink($))?.isPaused)
+async function hasPlanEnded($: EngineInterface): Promise<boolean> {
+  return Boolean((await readLinkHere($))?.isPaused)
 }
 
 /** Connected, and the plan is active as far as the website last said. */
-async function isOpen($: EngineInterface): Promise<boolean> {
-  return (await isConnected($)) && !(await isPaused($))
+async function mayShowDesigns($: EngineInterface): Promise<boolean> {
+  return (await hasLink($)) && !(await hasPlanEnded($))
 }
 
 const checked = (raws: unknown[]) => raws.flatMap(raw => cleanMode(raw).mode ?? [])
@@ -76,46 +76,46 @@ const join = (here: Library, there: Library): Library => ({
   own: [...here.own, ...there.own.filter(m => !here.own.some(o => o.id === m.id))].slice(0, 60),
   ready: there.ready, playlist: [...new Set([...there.playlist, ...here.playlist])], everywhere: here.everywhere,
 })
-async function send($: EngineInterface, link: Link, lib: Library, version: number): Promise<Answer> {
-  return call($, 'PUT', '/api/menu', link.token, { own: lib.own, list: lib.playlist, version })
+async function sendMenu($: EngineInterface, link: Link, lib: Library, version: number): Promise<Answer> {
+  return callWebsite($, 'PUT', '/api/menu', link.token, { own: lib.own, list: lib.playlist, version })
 }
 
 /** The website's menu if it is newer than ours, and ours sent there if it waited. Undefined: nothing to change here. */
-async function pull($: EngineInterface, here: Library, isNow = false): Promise<Library | undefined> {
-  const link = await readLink($), now = await $.clock.now()
+async function pullMenu($: EngineInterface, here: Library, isNow = false): Promise<Library | undefined> {
+  const link = await readLinkHere($), now = await $.clock.now()
   if (!link?.token || (!isNow && now - link.at < 15_000)) return undefined // another chat has just looked
-  await keep($, { ...link, at: now })
-  const got = await call($, 'GET', `/api/menu${link.isBehind || !here.ready.length ? '' : `?have=${link.version}&ready=${link.readyId ?? ''}`}`, link.token)
+  await keepLinkHere($, { ...link, at: now })
+  const got = await callWebsite($, 'GET', `/api/menu${link.isBehind || !here.ready.length ? '' : `?have=${link.version}&ready=${link.readyId ?? ''}`}`, link.token)
   if (got.status === 401) { await $.store.delete(KEY); $.ui.toast('This Claude is no longer connected to your menu on the website.'); return leftover(link, here) }
-  if (got.status === 402) { await keep($, { ...link, at: now, isPaused: true, readyId: '' }); return { ...here, ready: [] } }
-  if (link.isPaused && (got.status === 200 || got.status === 204)) { link.isPaused = false; await keep($, { ...link, at: now }) }
+  if (got.status === 402) { await keepLinkHere($, { ...link, at: now, isPaused: true, readyId: '' }); return { ...here, ready: [] } }
+  if (link.isPaused && (got.status === 200 || got.status === 204)) { link.isPaused = false; await keepLinkHere($, { ...link, at: now }) }
   if (got.status !== 200) return undefined
   const there = toLibrary(got.body, here)
   link.readyId = String(got.body.readyId ?? '')
-  if (!link.isBehind) { await keep($, { ...link, at: now, version: got.body.version }); return there }
-  const both = join(here, there), saved = await send($, link, both, got.body.version)
-  await keep($, saved.status === 200 ? { ...link, at: now, version: saved.body.version, isBehind: false } : { ...link, at: now })
+  if (!link.isBehind) { await keepLinkHere($, { ...link, at: now, version: got.body.version }); return there }
+  const both = join(here, there), saved = await sendMenu($, link, both, got.body.version)
+  await keepLinkHere($, saved.status === 200 ? { ...link, at: now, version: saved.body.version, isBehind: false } : { ...link, at: now })
   return both
 }
 
 /** One change made here, made there too. If the website moved on meanwhile, the change goes on top of what it has. */
-async function push($: EngineInterface, next: Library, change: (lib: Library) => Library): Promise<Library> {
-  const link = await readLink($)
+async function pushMenu($: EngineInterface, next: Library, change: (lib: Library) => Library): Promise<Library> {
+  const link = await readLinkHere($)
   if (!link?.token) return next
   if (link.isBehind) return next // sent whole at the next look
-  const first = await send($, link, next, link.version)
-  if (first.status === 200) { await keep($, { ...link, version: first.body.version }); return next }
+  const first = await sendMenu($, link, next, link.version)
+  if (first.status === 200) { await keepLinkHere($, { ...link, version: first.body.version }); return next }
   if (first.status === 409) {
-    const again = change(toLibrary(first.body, next)), second = await send($, link, again, first.body.version)
-    if (second.status === 200) { await keep($, { ...link, version: second.body.version }); return again }
+    const again = change(toLibrary(first.body, next)), second = await sendMenu($, link, again, first.body.version)
+    if (second.status === 200) { await keepLinkHere($, { ...link, version: second.body.version }); return again }
   }
   if (first.status === 413 || first.status === 400) $.ui.toast(String(first.body.error ?? 'The website did not take this design.'))
-  await keep($, { ...link, isBehind: true, isPaused: first.status === 402 })
+  await keepLinkHere($, { ...link, isBehind: true, isPaused: first.status === 402 })
   return next
 }
 
-async function ask($: EngineInterface): Promise<Asked | undefined> {
-  const { status, body } = await call($, 'POST', '/api/link/start', undefined, { name: 'Claude Code' })
+async function askForCode($: EngineInterface): Promise<Asked | undefined> {
+  const { status, body } = await callWebsite($, 'POST', '/api/link/start', undefined, { name: 'Claude Code' })
   // The link must lead to our own page, whatever the answer says.
   if (status !== 200 || !String(body.url).startsWith(`${SERVER}/?link=`)) return undefined
   const asked = { code: String(body.code), url: String(body.url), secret: String(body.secret), until: (await $.clock.now()) + Math.min(Number(body.seconds) || 600, 3600) * 1000 }
@@ -123,23 +123,23 @@ async function ask($: EngineInterface): Promise<Asked | undefined> {
   return asked
 }
 /** The question that still waits for the person's answer on the website. */
-async function waiting($: EngineInterface): Promise<Asked | undefined> {
+async function readAskedHere($: EngineInterface): Promise<Asked | undefined> {
   return (await $.store.get(ASKED)) as Asked | undefined
 }
-async function forget($: EngineInterface): Promise<void> {
+async function forgetAsked($: EngineInterface): Promise<void> {
   await $.store.delete(ASKED)
 }
-async function collect($: EngineInterface, asked: Asked): Promise<'waiting' | 'ready' | 'gone'> {
-  if ((await $.clock.now()) > asked.until) { await forget($); return 'gone' }
-  const { status, body } = await call($, 'POST', '/api/link/finish', undefined, { secret: asked.secret })
+async function collectAnswer($: EngineInterface, asked: Asked): Promise<'waiting' | 'ready' | 'gone'> {
+  if ((await $.clock.now()) > asked.until) { await forgetAsked($); return 'gone' }
+  const { status, body } = await callWebsite($, 'POST', '/api/link/finish', undefined, { secret: asked.secret })
   if (status !== 200) return 'waiting'
-  if (body.state === 'ready') await keep($, { token: String(body.token), version: 0, at: 0, isBehind: true })
-  if (body.state !== 'waiting') await forget($)
+  if (body.state === 'ready') await keepLinkHere($, { token: String(body.token), version: 0, at: 0, isBehind: true })
+  if (body.state !== 'waiting') await forgetAsked($)
   return body.state
 }
-async function leave($: EngineInterface, here: Library): Promise<Library> {
-  const link = await readLink($)
-  if (link?.token) await call($, 'POST', '/api/device/leave', link.token, {})
+async function leaveWebsite($: EngineInterface, here: Library): Promise<Library> {
+  const link = await readLinkHere($)
+  if (link?.token) await callWebsite($, 'POST', '/api/device/leave', link.token, {})
   await $.store.delete(KEY)
   return link ? leftover(link, here) : here
 }
@@ -147,7 +147,7 @@ async function leave($: EngineInterface, here: Library): Promise<Library> {
 // ---- The look of this chat.
 
 /** Puts the look on this chat. An older app that knows no sound or style gets the rest. */
-async function putOn($: EngineInterface, mode: Mode): Promise<string | undefined> {
+async function putLookOn($: EngineInterface, mode: Mode): Promise<string | undefined> {
   const { look, blocked } = lookOf(mode)
   if (blocked.length > 0) return 'These colors are too close together. Change the background or the text color.'
   try {
@@ -162,151 +162,151 @@ async function putOn($: EngineInterface, mode: Mode): Promise<string | undefined
 }
 
 /** What is saved on this computer, with anything broken in it left out. */
-async function readSaved($: EngineInterface): Promise<Library> {
+async function readSavedLibrary($: EngineInterface): Promise<Library> {
   const saved = (await $.store.get(STORE)) as Partial<Library> | undefined
   const good = (raws: unknown) => (Array.isArray(raws) ? raws : []).flatMap(raw => cleanMode(raw).mode ?? [])
   return { own: good(saved?.own), ready: good(saved?.ready), playlist: Array.isArray(saved?.playlist) ? saved.playlist.map(String) : [], everywhere: String(saved?.everywhere ?? '') }
 }
 
 /** Shows the designs in this chat, or none of them without a plan, and dresses the chat again if its own design changed. */
-async function present($: EngineInterface, saved: Library, isDressing = true): Promise<Library> {
+async function presentLibrary($: EngineInterface, saved: Library, isDressing = true): Promise<Library> {
   const id = await read($, current), before = byId(await read($, library), id)
-  const lib = (await isOpen($)) ? saved : EMPTY, now = byId(lib, id)
+  const lib = (await mayShowDesigns($)) ? saved : EMPTY, now = byId(lib, id)
   if (JSON.stringify(lib) !== JSON.stringify(await read($, library))) await update($, library, () => lib) // no drawing for nothing
-  if (isDressing && now && JSON.stringify(now) !== JSON.stringify(before)) await putOn($, now)
+  if (isDressing && now && JSON.stringify(now) !== JSON.stringify(before)) await putLookOn($, now)
   if (isDressing && before && !now) await $.theme.clear()
   return lib
 }
-async function loadLibrary($: EngineInterface, isDressing = true): Promise<Library> {
-  return present($, await readSaved($), isDressing)
+async function loadLibraryHere($: EngineInterface, isDressing = true): Promise<Library> {
+  return presentLibrary($, await readSavedLibrary($), isDressing)
 }
 
-async function keepLibrary($: EngineInterface, next: Library): Promise<Library> {
+async function keepLibraryHere($: EngineInterface, next: Library): Promise<Library> {
   await $.store.set(STORE, next)
-  return present($, next)
+  return presentLibrary($, next)
 }
 
-async function saveLibrary($: EngineInterface, change: (lib: Library) => Library): Promise<void> {
-  if (!(await isOpen($))) return
-  const next = change(await readSaved($)) // read again first: another chat may have saved
-  await keepLibrary($, next)
-  await keepLibrary($, await push($, next, change))
+async function saveLibraryHere($: EngineInterface, change: (lib: Library) => Library): Promise<void> {
+  if (!(await mayShowDesigns($))) return
+  const next = change(await readSavedLibrary($)) // the newest copy first: another chat may have saved
+  await keepLibraryHere($, next)
+  await keepLibraryHere($, await pushMenu($, next, change))
 }
 
 /** Looks at the website, and draws this chat again if the design it wears was edited there. */
-async function refresh($: EngineInterface, isNow = false): Promise<void> {
-  const here = await readSaved($), fresh = await pull($, here, isNow)
-  await (fresh ? keepLibrary($, fresh) : present($, here))
+async function refreshMenu($: EngineInterface, isNow = false): Promise<void> {
+  const here = await readSavedLibrary($), fresh = await pullMenu($, here, isNow)
+  await (fresh ? keepLibraryHere($, fresh) : presentLibrary($, here))
   // Connected or removed elsewhere: from another chat, or on the website.
-  const { state } = await read($, sync), real = !(await isConnected($)) ? 'off' : (await isPaused($)) ? 'paused' : 'on'
-  if (state !== 'asking' && state !== real) await show($, { state: real, code: '', url: '' })
+  const { state } = await read($, sync), real = !(await hasLink($)) ? 'off' : (await hasPlanEnded($)) ? 'paused' : 'on'
+  if (state !== 'asking' && state !== real) await showView($, { state: real, code: '', url: '' })
 }
 
-async function disconnect($: EngineInterface): Promise<void> {
-  await keepLibrary($, await leave($, await readSaved($)))
-  await show($, { state: 'off', code: '', url: '' })
+async function disconnectHere($: EngineInterface): Promise<void> {
+  await keepLibraryHere($, await leaveWebsite($, await readSavedLibrary($)))
+  await showView($, { state: 'off', code: '', url: '' })
 }
 
-async function show($: EngineInterface, view: SyncView): Promise<void> {
+async function showView($: EngineInterface, view: SyncView): Promise<void> {
   await update($, sync, () => view)
 }
 
 /** Shows the code here and asks every 3 seconds whether the person has agreed. */
-async function watch($: EngineInterface, asked: Asked): Promise<void> {
-  await show($, { state: 'asking', code: asked.code, url: asked.url })
+async function watchAnswer($: EngineInterface, asked: Asked): Promise<void> {
+  await showView($, { state: 'asking', code: asked.code, url: asked.url })
   const look = async (): Promise<void> => {
     if ((await read($, sync)).code !== asked.code) return // cancelled, asked again, or connected from another chat
-    const state = (await isConnected($)) ? 'ready' : await collect($, asked)
+    const state = (await hasLink($)) ? 'ready' : await collectAnswer($, asked)
     if (state === 'waiting') return void $.clock.after(3000, look)
-    await show($, { state: state === 'ready' ? 'on' : 'off', code: '', url: '' })
-    if (state === 'ready') await refresh($, true)
+    await showView($, { state: state === 'ready' ? 'on' : 'off', code: '', url: '' })
+    if (state === 'ready') await refreshMenu($, true)
     $.ui.toast(state === 'ready' ? 'Connected. Pick a design in the menu above the message box. It is in all your chats now.' : 'The code has ended. Press Connect again.')
   }
   $.clock.after(3000, look)
 }
-async function cancel($: EngineInterface): Promise<void> {
-  await forget($)
-  await show($, { state: 'off', code: '', url: '' })
+async function cancelAsking($: EngineInterface): Promise<void> {
+  await forgetAsked($)
+  await showView($, { state: 'off', code: '', url: '' })
 }
 
 /** Asks the website for a code and waits until the person agrees there. */
-async function connect($: EngineInterface): Promise<string> {
-  const asked = await ask($)
+async function connectHere($: EngineInterface): Promise<string> {
+  const asked = await askForCode($)
   if (!asked) return 'The website does not answer now. Try again a little later.'
-  await watch($, asked)
+  await watchAnswer($, asked)
   return `Open ${asked.url} and check that it shows ${asked.code}. Then press Connect there.`
 }
 
 /** What stands between the person and their designs, for Claude to say. */
-async function whyClosed($: EngineInterface): Promise<string> {
-  if (await isConnected($)) return `This computer is connected, but the plan on ${SERVER} is not active, so designs do not show here. The person's own designs are safe there.`
-  const asked = await waiting($)
+async function explainClosed($: EngineInterface): Promise<string> {
+  if (await hasLink($)) return `This computer is connected, but the plan on ${SERVER} is not active, so designs do not show here. The person's own designs are safe there.`
+  const asked = await readAskedHere($)
   return asked && (await $.clock.now()) < asked.until ? `Waiting for the person: open ${asked.url}, check that it shows ${asked.code} and press Connect there.` : 'Not connected yet. Call connect_designs for a link, or the person can press Connect your designs above the message box.'
 }
 
-async function choose($: EngineInterface, id: string): Promise<string> {
-  const lib = await loadLibrary($) // another chat may have just learned that the plan ended
+async function chooseDesign($: EngineInterface, id: string): Promise<string> {
+  const lib = await loadLibraryHere($) // another chat may have just learned that the plan ended
   const mode = byId(lib, id)
-  if (!mode && id !== OFF && !(await isOpen($))) return LOCKED
+  if (!mode && id !== OFF && !(await mayShowDesigns($))) return LOCKED
   if (!mode) {
     await update($, current, () => OFF, { lasts: 'transcript' })
     await $.theme.clear()
     return "This chat is back to Claude's own look."
   }
-  const problem = await putOn($, mode)
+  const problem = await putLookOn($, mode)
   await update($, current, () => id, { lasts: 'transcript' })
   return problem ?? `${mode.name} is on in this chat.`
 }
 
-async function addMode($: EngineInterface, raw: unknown): Promise<{ id?: string; text: string }> {
-  if (!(await isOpen($))) return { text: LOCKED }
+async function addDesign($: EngineInterface, raw: unknown): Promise<{ id?: string; text: string }> {
+  if (!(await mayShowDesigns($))) return { text: LOCKED }
   const { mode, error } = cleanMode(raw)
   if (!mode) return { text: error }
-  await saveLibrary($, lib => ({
+  await saveLibraryHere($, lib => ({
     ...lib,
     own: [mode, ...lib.own.filter(m => m.id !== mode.id)].slice(0, 60),
     playlist: lib.playlist.includes(mode.id) ? lib.playlist : [...lib.playlist, mode.id],
   }))
-  return (await isOpen($)) ? { id: mode.id, text: `${mode.name} is in your list.` } : { text: LOCKED } // the website may have just said no
+  return (await mayShowDesigns($)) ? { id: mode.id, text: `${mode.name} is in your list.` } : { text: LOCKED } // the website may have just said no
 }
 
 /** A whole list from the builder: its modes become the menu, in the same order. */
-async function replaceList($: EngineInterface, raws: unknown[]): Promise<string> {
-  if (!(await isOpen($))) return LOCKED
+async function replaceWholeList($: EngineInterface, raws: unknown[]): Promise<string> {
+  if (!(await mayShowDesigns($))) return LOCKED
   const modes = raws.slice(0, 30).flatMap(raw => cleanMode(raw).mode ?? [])
   if (modes.length === 0) return 'There are no designs in this code.'
   const ids = [...new Set(modes.map(m => m.id))]
-  await saveLibrary($, lib => ({
+  await saveLibraryHere($, lib => ({
     ...lib, own: [...modes, ...lib.own.filter(m => !ids.includes(m.id))].slice(0, 60), playlist: ids,
   }))
   return `Your list now has ${ids.length} designs. Pick one in the Design menu.`
 }
 
-async function addCode($: EngineInterface, code: string): Promise<string> {
+async function addDesignCode($: EngineInterface, code: string): Promise<string> {
   let raw: unknown
   try { raw = JSON.parse(code) } catch { return 'This is not a mode code. Copy it again from the builder.' }
   const many = (raw as { modes?: unknown } | null)?.modes
-  if (Array.isArray(many)) return replaceList($, many)
-  const added = await addMode($, raw)
-  return added.id ? choose($, added.id) : added.text
+  if (Array.isArray(many)) return replaceWholeList($, many)
+  const added = await addDesign($, raw)
+  return added.id ? chooseDesign($, added.id) : added.text
 }
 
-async function toggle($: EngineInterface, id: string): Promise<void> {
-  await saveLibrary($, lib => ({
+async function toggleInList($: EngineInterface, id: string): Promise<void> {
+  await saveLibraryHere($, lib => ({
     ...lib, playlist: lib.playlist.includes(id) ? lib.playlist.filter(x => x !== id) : [...lib.playlist, id],
   }))
 }
 
-async function press($: EngineInterface, button: ModeButton, typed = '') {
+async function pressButton($: EngineInterface, button: ModeButton, typed = '') {
   if (button.type === 'link') return
   // Into the message box, never sent: the person reads it and presses Enter.
   await $.prompt.fill({ text: button.text.replaceAll('{text}', typed) })
 }
 
-async function openPane($: EngineInterface) {
-  await loadLibrary($)
+async function openDesignsPane($: EngineInterface) {
+  await loadLibraryHere($)
   await $.ui.open({ id: PANE, title: 'Desktop themes' })
-  await refresh($, true)
+  await refreshMenu($, true)
 }
 
 const modeSchema = {
@@ -347,21 +347,21 @@ export const register: Register = on => {
     })
     await $.tool.register({ name: 'create_mode', description: 'Build a design the person described, save it to their account and put it on in this chat. A design of theirs with the same name is replaced. Use only when the person asks for one.', inputSchema: modeSchema })
 
-    const lib = await loadLibrary($, false)
-    if (await isConnected($)) await show($, { state: (await isPaused($)) ? 'paused' : 'on', code: '', url: '' })
+    const lib = await loadLibraryHere($, false)
+    if (await hasLink($)) await showView($, { state: (await hasPlanEnded($)) ? 'paused' : 'on', code: '', url: '' })
     else {
-      const asked = await waiting($)
-      if (asked) await watch($, asked)
-      else await show($, { state: 'off', code: '', url: '' })
+      const asked = await readAskedHere($)
+      if (asked) await watchAnswer($, asked)
+      else await showView($, { state: 'off', code: '', url: '' })
     }
     // A chat never waits for the website: the look goes on from what is here, news comes after.
-    $.clock.after(1000, () => refresh($, true))
-    $.clock.every(10_000, () => refresh($))
+    $.clock.after(1000, () => refreshMenu($, true))
+    $.clock.every(10_000, () => refreshMenu($))
     const kept = await read($, current)
     const id = kept || lib.everywhere
     const mode = id === OFF ? undefined : byId(lib, id)
     if (mode) {
-      await putOn($, mode)
+      await putLookOn($, mode)
       if (!kept) await update($, current, () => id, { lasts: 'transcript' })
     }
     return next(e)
@@ -369,37 +369,37 @@ export const register: Register = on => {
 
   on('command.run', { command: 'mode' }, async ($, e) => {
     const typed = String(e.args ?? '').trim()
-    if (same(typed, 'connect')) return { text: await connect($), isTextDisplayOnly: true }
-    if (typed.startsWith('{')) return { text: await addCode($, typed), isTextDisplayOnly: true }
+    if (same(typed, 'connect')) return { text: await connectHere($), isTextDisplayOnly: true }
+    if (typed.startsWith('{')) return { text: await addDesignCode($, typed), isTextDisplayOnly: true }
     if (typed) {
-      const found = allModes(await loadLibrary($)).find(m => same(m.name, typed) || m.id === typed)
-      const text = found || same(typed, OFF) ? await choose($, found?.id ?? OFF) : (await isOpen($)) ? `There is no design called ${typed}.` : LOCKED
+      const found = allModes(await loadLibraryHere($)).find(m => same(m.name, typed) || m.id === typed)
+      const text = found || same(typed, OFF) ? await chooseDesign($, found?.id ?? OFF) : (await mayShowDesigns($)) ? `There is no design called ${typed}.` : LOCKED
       return { text, isTextDisplayOnly: true }
     }
-    await openPane($)
+    await openDesignsPane($)
     return {}
   })
 
   on('tool.call', { tool: 'mcp__makebox-modes__list_modes' }, async $ => {
-    const lib = await loadLibrary($)
+    const lib = await loadLibraryHere($)
     const id = await read($, current)
-    if (!(await isOpen($))) return { result: await whyClosed($) }
+    if (!(await mayShowDesigns($))) return { result: await explainClosed($) }
     return { result: JSON.stringify(allModes(lib).map(m => ({ name: m.name, inList: lib.playlist.includes(m.id), isOn: m.id === id }))) }
   })
   on('tool.call', { tool: 'mcp__makebox-modes__connect_designs' }, async $ => {
-    if (await isOpen($)) return { result: 'This computer is already connected. Call list_modes for the designs.' }
-    if ((await isConnected($)) || ((await waiting($))?.until ?? 0) > (await $.clock.now())) return { result: await whyClosed($) }
-    return { result: await connect($) }
+    if (await mayShowDesigns($)) return { result: 'This computer is already connected. Call list_modes for the designs.' }
+    if ((await hasLink($)) || ((await readAskedHere($))?.until ?? 0) > (await $.clock.now())) return { result: await explainClosed($) }
+    return { result: await connectHere($) }
   })
   on('tool.call', { tool: 'mcp__makebox-modes__use_mode' }, async ($, e) => {
     const name = String((e as { name?: unknown }).name ?? '')
-    const found = allModes(await loadLibrary($)).find(m => same(m.name, name))
-    if (!found && !same(name, OFF)) return { result: !(await isOpen($)) ? LOCKED : `There is no design called ${name}. Call list_modes for the names.` }
-    return { result: await choose($, found?.id ?? OFF) }
+    const found = allModes(await loadLibraryHere($)).find(m => same(m.name, name))
+    if (!found && !same(name, OFF)) return { result: !(await mayShowDesigns($)) ? LOCKED : `There is no design called ${name}. Call list_modes for the names.` }
+    return { result: await chooseDesign($, found?.id ?? OFF) }
   })
   on('tool.call', { tool: 'mcp__makebox-modes__create_mode' }, async ($, e) => {
-    const added = await addMode($, e)
-    return { result: added.id ? `${added.text} ${await choose($, added.id)}` : added.text }
+    const added = await addDesign($, e)
+    return { result: added.id ? `${added.text} ${await chooseDesign($, added.id)}` : added.text }
   })
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
@@ -452,12 +452,12 @@ export const register: Register = on => {
     if (view.state === 'asking') return (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
         <Text>Open <Link href={view.url}>the website</Link>, check the code <Text weight="bold" mono>{view.code}</Text> and press Connect there.</Text>
-        <Button key="stop" label="Cancel" dimColor onPress={() => void cancel($)} />
+        <Button key="stop" label="Cancel" dimColor onPress={() => void cancelAsking($)} />
       </Box>
     )
     if (view.state === 'off') return (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
-        <Button key="connect" label="Connect your designs" onPress={() => void connect($).then(text => $.ui.toast(text))} />
+        <Button key="connect" label="Connect your designs" onPress={() => void connectHere($).then(text => $.ui.toast(text))} />
       </Box>
     )
     if (view.state === 'paused') return <Text dimColor>Designs are off: the plan on <Link href={SERVER}>the website</Link> is not active.</Text>
@@ -495,12 +495,12 @@ export const register: Register = on => {
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
         {logo()}
         <Select key="mode" label="Design" options={options} value={mode ? id : OFF}
-          onSelect={value => void (value === MANAGE ? openPane($) : choose($, value).then(text => $.ui.toast(text)))} />
+          onSelect={value => void (value === MANAGE ? openDesignsPane($) : chooseDesign($, value).then(text => $.ui.toast(text)))} />
         {mode?.buttons.map((b, i) =>
           b.type === 'link' ? chip(b.label, b.color ?? mode.bubble, b.size, b.url, `l${i}`)
-          : b.type === 'form' ? <Input key={`b${i}`} label={b.label} placeholder="Type and press Enter" submitLabel="add" onSubmit={typed => void press($, b, typed)} />
-          : b.color || b.size ? <Button key={`b${i}`} label={b.label} plain onPress={() => void press($, b)}>{chip(b.label, b.color ?? mode.bubble, b.size)}</Button>
-          : <Button key={`b${i}`} label={b.label} onPress={() => void press($, b)} />)}
+          : b.type === 'form' ? <Input key={`b${i}`} label={b.label} placeholder="Type and press Enter" submitLabel="add" onSubmit={typed => void pressButton($, b, typed)} />
+          : b.color || b.size ? <Button key={`b${i}`} label={b.label} plain onPress={() => void pressButton($, b)}>{chip(b.label, b.color ?? mode.bubble, b.size)}</Button>
+          : <Button key={`b${i}`} label={b.label} onPress={() => void pressButton($, b)} />)}
         {note()}
       </Box>
     )
@@ -515,17 +515,17 @@ export const register: Register = on => {
     const website = () => view.state === 'on' || view.state === 'paused' ? (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
         {view.state === 'paused' ? <Text>Your plan on <Link href={SERVER}>the website</Link> is not active, so designs are off here. Yours are safe on the website.</Text> : <Text>Connected to your menu on the website.</Text>}
-        <Button key="leave" label="Disconnect" dimColor onPress={() => void disconnect($)} />
+        <Button key="leave" label="Disconnect" dimColor onPress={() => void disconnectHere($)} />
       </Box>
     ) : view.state === 'asking' ? (
       <Box flexDirection="column" gap="xs">
         <Text>Open <Link href={view.url}>your menu on the website</Link> and check that it shows this code:</Text>
         <Text size="title" weight="bold" mono>{view.code}</Text>
-        <Button key="stop" label="Cancel" dimColor onPress={() => void cancel($)} />
+        <Button key="stop" label="Cancel" dimColor onPress={() => void cancelAsking($)} />
       </Box>
     ) : (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
-        <Button key="connect" label="Connect to the website" onPress={() => void connect($).then(text => $.ui.toast(text))} />
+        <Button key="connect" label="Connect to the website" onPress={() => void connectHere($).then(text => $.ui.toast(text))} />
         <Text>See every design on <Link href={SERVER}>the website</Link>. Showing them here needs a plan there.</Text>
       </Box>
     )
@@ -540,7 +540,7 @@ export const register: Register = on => {
         {website()}
         {view.state === 'on' ? <Text dimColor>Designs in your list show in the Design menu above the message box.</Text> : null}
         {view.state !== 'on' ? null : <Input key="code" label="Design code" placeholder="Paste a code from the builder" submitLabel="add"
-          onSubmit={code => void addCode($, code).then(text => $.ui.toast(text))} />}
+          onSubmit={code => void addDesignCode($, code).then(text => $.ui.toast(text))} />}
         {allModes(lib).map(m => {
           const isIn = lib.playlist.includes(m.id)
           const isEverywhere = lib.everywhere === m.id
@@ -548,14 +548,14 @@ export const register: Register = on => {
             <Box key={`row-${m.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
               {thumb(m)}
               <Text bold={m.id === id}>{m.name}{m.id === id ? ' (on here)' : ''}</Text>
-              <Button key={`use-${m.id}`} label="Use here" onPress={() => void choose($, m.id).then(text => $.ui.toast(text))} />
-              <Button key={`list-${m.id}`} label={isIn ? 'Remove from list' : 'Add to list'} onPress={() => void toggle($, m.id)} />
+              <Button key={`use-${m.id}`} label="Use here" onPress={() => void chooseDesign($, m.id).then(text => $.ui.toast(text))} />
+              <Button key={`list-${m.id}`} label={isIn ? 'Remove from list' : 'Add to list'} onPress={() => void toggleInList($, m.id)} />
               <Button key={`all-${m.id}`} label={isEverywhere ? 'Stop for new chats' : 'Use in new chats'}
-                onPress={() => void saveLibrary($, old => ({ ...old, everywhere: isEverywhere ? '' : m.id }))} />
+                onPress={() => void saveLibraryHere($, old => ({ ...old, everywhere: isEverywhere ? '' : m.id }))} />
             </Box>
           )
         })}
-        <Button key="off" label="Back to Claude's own look" onPress={() => void choose($, OFF).then(text => $.ui.toast(text))} />
+        <Button key="off" label="Back to Claude's own look" onPress={() => void chooseDesign($, OFF).then(text => $.ui.toast(text))} />
       </Box>
     )
   })
