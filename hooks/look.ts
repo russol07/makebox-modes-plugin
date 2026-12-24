@@ -1,4 +1,4 @@
-import type { EngineInterface, ThemeSetArgs, ThemeSound } from 'claude-code'
+import type { ThemeSetArgs, ThemeSound } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { isDark, mix } from './color.js'
@@ -35,19 +35,4 @@ export function lookOf(mode: Mode): { look: ThemeSetArgs; blocked: string[] } {
   if (sound) look.sound = sound
 
   return { look, blocked: problems.filter(line => line.startsWith("Desktop won't paint")) }
-}
-
-/** Puts the look on this chat. An older app that knows no sound or style gets the rest. */
-export async function putOn($: EngineInterface, mode: Mode): Promise<string | undefined> {
-  const { look, blocked } = lookOf(mode)
-  if (blocked.length > 0) return 'These colors are too close together. Change the background or the text color.'
-  try {
-    const set = await $.theme.set(look)
-    return set.isDrawn ? undefined : 'Colors and background show in the Claude desktop app. Buttons work here too.'
-  } catch (error) {
-    $.ui.log(String(error))
-    const { colors, overrideColorScheme, backdrop } = look
-    await $.theme.set({ colors, overrideColorScheme, backdrop })
-    return undefined
-  }
 }

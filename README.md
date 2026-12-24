@@ -48,6 +48,15 @@ Trying every design on [the website](https://modes.makebox.ai) is free. Showing 
 
 No tool deletes anything, sends messages, publishes, or spends money.
 
+## How it works inside
+
+- The four tools above are the plugin's own. It answers those calls itself and sees no calls of other tools.
+- `/mode` is the plugin's own command. The plugin reads only what you type after it, and sees no other commands.
+- It draws three things: the background, the row above the message box and the `/mode` pane.
+- A button of a design only puts its text in the message box. The plugin never sends it and never reads what is already there.
+- It runs no programs, reads no files and no environment variables, and downloads no code. All backgrounds are inside the plugin.
+- What comes from the website is checked field by field as a design: colors, names, texts and https links. Anything else is dropped.
+
 ## Data and privacy
 
 - The plugin does not read your messages, files or chat history.

@@ -33,7 +33,7 @@ const line = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]+
 /** An https address, or nothing. A bare "etsy.com" gets its https:// back. */
 export function cleanUrl(raw) {
   const typed = line(raw, 500)
-  const url = /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? `https://${typed}` : typed
+  const url = /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? 'https://' + typed : typed
   return /^https:\/\/[^\s/]+\.[^\s]+$/i.test(url) ? url : ''
 }
 

@@ -45,14 +45,14 @@ const draw = (uv: vec2, wide: number, t: number): vec3 => {
   const r: number = length(q)
   const a: number = atan(q.y, q.x)
   const wind: number = 11.0 * pow(r + 0.02, 0.42) - t * 0.05
-  const curl: vec2 = vec2(turn2(q, wind * 0.5))
-  const dust: number = cloud(vec2(curl * 7.0))
+  const swirl: vec2 = vec2(turn2(q, wind * 0.5))
+  const dust: number = cloud(vec2(swirl * 7.0))
   const arm: number = pow(0.5 + 0.5 * cos(2.0 * a + wind * 1.0 + dust * 2.2), 1.7)
   const body: number = exp(0.0 - r * 3.1) * 1.5
   const glow: number = body * (0.16 + arm * (0.45 + 0.9 * dust))
   const core: number = exp(0.0 - r * 12.0)
   const sky: number = stars(vec2(o * 24.0), t) + 0.7 * stars(vec2(o * 44.0 + 7.0), t)
-  const seeds: number = stars(vec2(curl * 34.0), t) * body * arm * 1.6
+  const seeds: number = stars(vec2(swirl * 34.0), t) * body * arm * 1.6
   let c: vec3 = vec3(mix(deeper(0.75), hueB, smoothstep(0.4, 0.95, cloud(vec2(o * 1.4 + 8.0))) * 0.22))
   c = vec3(mix(c, hueB, clamp(glow * 1.25, 0.0, 1.0)))
   c = vec3(mix(c, hueA, clamp(glow * glow * 1.5, 0.0, 0.9)))
