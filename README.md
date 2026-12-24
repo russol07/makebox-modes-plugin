@@ -1,12 +1,24 @@
-# Modes by MakeBox
+# Custom Desktop Themes by MakeBox
 
-Give each Claude Code chat its own look. The plugin adds a menu above the message box: pick a design and the colors, the slowly moving background, the sound and your own buttons change in that chat.
+Personalize how Claude Code looks on your desktop. Choose from 35 ready designs with moving backgrounds, or create your own: colors, background, sound, logo, and your own buttons and links above the message box. Each chat can have its own look.
 
-## Install
+## What you can do
 
-In the Claude desktop app, open the Code tab and a chat on your computer. Click + next to the message box, then Add plugins, then Add marketplace. Enter `russol07/makebox-modes-plugin`, pick Modes by MakeBox and install it for you.
+- **Change the look in one click.** Black hole, galaxy, neon city, mountains, sakura, rainy window, New Year, plain designs for work, and more.
+- **Create your own design.** Pick brand colors, a background, your logo and a font, or just tell Claude what you want.
+- **Add your own buttons.** A button puts a ready request in the message box, asks you for a word first, or opens your link. You always press Enter yourself.
+- **Edit on a website, see it in Claude.** A design you add or change on the website shows in the menu within half a minute.
+- **A different look for each chat,** or one look for all new chats.
 
-In the terminal, type this in Claude Code:
+## Start
+
+1. Add the plugin, then open a chat in the Code tab of the Claude desktop app.
+2. Press **Connect your designs** above the message box. Open the link, sign in, check the code and press **Connect**. You do this once on each computer.
+3. Pick a design in the menu above the message box.
+
+Not sure where to begin? Ask Claude: "Help me set up my desktop theme". The included guide leads you step by step.
+
+To install from GitHub, type this in Claude Code in the terminal:
 
 ```
 /plugin install makebox-modes --marketplace russol07/makebox-modes-plugin
@@ -14,28 +26,44 @@ In the terminal, type this in Claude Code:
 
 You need Claude Code 2.1.287 or later in the terminal, or 2.1.286 or later in the desktop app.
 
-## Use it
+## Ask Claude
 
-1. See and try the designs at https://modes.makebox.ai. You can move the background, change colors, add your logo, buttons and links, and see the result at once.
-2. In Claude Code, press Connect your designs above the message box. Open the link, check the code and press Connect on the page. You do this once on each computer.
-3. The menu shows in all your chats. Pick a design for this chat. A design you add or change on the website shows in the menu within half a minute. Type `/mode` to choose which designs are in the menu, or to use one in every new chat.
+- "Help me set up my desktop theme."
+- "Turn on Golden Ocean in this chat."
+- "Make me a calm green design with a button that sums up the chat and a link to my shop."
+- "Go back to Claude's own look."
 
-Or ask Claude: "Turn on Golden Ocean here", "Make me a calm green mode with a link to my shop".
-
-A button only puts text in the message box. You press Enter.
+Type `/mode` to see all designs, choose which ones are in the menu, or use one in every new chat.
 
 ## Account and plan
 
-Trying the designs on the website is free. Showing them in Claude, the ready ones and your own, needs an account and a paid plan. The plans are on the website. Designs you save there show in Claude by themselves. When the plan ends, Claude goes back to its own look and your designs stay on the website.
+Trying every design on [the website](https://modes.makebox.ai) is free. Showing designs in Claude Code, the ready ones and your own, needs an account and a paid plan. The plans are on the website. When the plan ends, Claude goes back to its own look and your designs stay in your account.
 
-## What it can see
+## What the tools can change
 
-The plugin does not read your messages or files. It uses the internet only after you press Connect: it sends and gets your designs and a name for this connection at modes.makebox.ai, nothing else. You can disconnect in `/mode` or on the website. Designs are plain settings, never code.
+- `list_modes` only reads the names of your designs.
+- `connect_designs` asks our website for a code and gives you the link. Nothing is connected until you agree there.
+- `use_mode` changes the look of the current chat, or turns it off.
+- `create_mode` saves a new design to your account, or replaces your design with the same name, and puts it on in the current chat.
 
-Colors, background and sound show in the Claude desktop app, in the Code tab. The menu and buttons also work in the terminal and VS Code.
+No tool deletes anything, sends messages, publishes, or spends money.
 
-## Help
+## Data and privacy
 
-Write to sales@makebox.ai. [Terms](https://makebox.ai/terms), [Privacy Policy](https://makebox.ai/privacy).
+- The plugin does not read your messages, files or chat history.
+- It uses the internet only after you press Connect. It then talks to one address, modes.makebox.ai, which belongs to us. It sends and gets your designs, your list and a connection key, and looks for changes about every 15 seconds while Claude Code is open.
+- The website keeps the email of your Google account, your designs and your connected computers until you delete your account data there. Backup copies are removed within 14 days.
+- Designs are plain settings, never code. They cannot change what Claude does.
+- You can disconnect at any time in `/mode` or on the website.
 
-Modes by MakeBox is an independent product. It is not made, endorsed or sponsored by Anthropic. Some backgrounds are adapted from Paper Shaders, see NOTICE.
+[Privacy Policy](https://makebox.ai/privacy) · [Terms](https://makebox.ai/terms)
+
+## If something does not work
+
+- **No menu above the message box:** close Claude Code fully and open it again.
+- **The menu is there, but the background is not:** colors, background and sound show in the Claude desktop app, in the Code tab. The menu and buttons also work in the terminal and VS Code.
+- **A design from the website is missing:** wait half a minute, and check that you use the same Google account.
+
+Write to sales@makebox.ai and we will help.
+
+Custom Desktop Themes by MakeBox is an independent product. It is not made, endorsed or sponsored by Anthropic. Some backgrounds are adapted from Paper Shaders, see NOTICE.

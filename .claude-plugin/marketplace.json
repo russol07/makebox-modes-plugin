@@ -1,6 +1,15 @@
 {
   "name": "makebox-modes",
-  "description": "Modes by MakeBox: a look of its own for each Claude Code chat.",
-  "owner": { "name": "MakeBox AI", "email": "sales@makebox.ai" },
-  "plugins": [{ "name": "makebox-modes", "source": "./", "description": "Pick a look for each Claude Code chat: colors, background, sound, buttons and links." }]
+  "description": "Custom Desktop Themes by MakeBox: personalize how Claude Code looks.",
+  "owner": {
+    "name": "MakeBox AI",
+    "email": "sales@makebox.ai"
+  },
+  "plugins": [
+    {
+      "name": "makebox-modes",
+      "source": "./",
+      "description": "Personalize how Claude Code looks on your desktop: 35 designs with moving backgrounds, or create your own theme with your colors, logo, sound, buttons and links."
+    }
+  ]
 }

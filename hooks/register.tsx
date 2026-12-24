@@ -14,7 +14,7 @@ const OFF = 'off' // the person chose Claude's own look; '' means they chose not
 const MANAGE = 'manage'
 const TEXT = { s: 'caption', m: 'body', l: 'heading' } as const
 const EMPTY: Library = { own: [], ready: [], playlist: [], everywhere: '' }
-const LOCKED = 'Designs are not on in this Claude. The person can type /mode to connect it to their menu on the website.'
+const LOCKED = 'Designs are not on in this Claude. It is not connected, or the plan on the website is not active. Call list_modes to see which.'
 const ROOM = { s: 'xs', m: 'sm', l: 'md' } as const
 
 const current = atom({ plugin: 'makebox-modes', key: 'current' } as const, '', { shape: 'current-1' })
@@ -100,6 +100,13 @@ async function connect($: EngineInterface): Promise<string> {
   return `Open ${asked.url} and check that it shows ${asked.code}. Then press Connect there.`
 }
 
+/** What stands between the person and their designs, for Claude to say. */
+async function whyClosed($: EngineInterface): Promise<string> {
+  if (await isConnected($)) return `This computer is connected, but the plan on ${SERVER} is not active, so designs do not show here. The person's own designs are safe there.`
+  const asked = await waiting($)
+  return asked && (await $.clock.now()) < asked.until ? `Waiting for the person: open ${asked.url}, check that it shows ${asked.code} and press Connect there.` : 'Not connected yet. Call connect_designs for a link, or the person can press Connect your designs above the message box.'
+}
+
 async function choose($: EngineInterface, id: string): Promise<string> {
   const lib = await loadLibrary($) // another chat may have just learned that the plan ended
   const mode = byId(lib, id)
@@ -130,12 +137,12 @@ async function addMode($: EngineInterface, raw: unknown): Promise<{ id?: string;
 async function replaceList($: EngineInterface, raws: unknown[]): Promise<string> {
   if (!(await isOpen($))) return LOCKED
   const modes = raws.slice(0, 30).flatMap(raw => cleanMode(raw).mode ?? [])
-  if (modes.length === 0) return 'There are no modes in this code.'
+  if (modes.length === 0) return 'There are no designs in this code.'
   const ids = [...new Set(modes.map(m => m.id))]
   await saveLibrary($, lib => ({
     ...lib, own: [...modes, ...lib.own.filter(m => !ids.includes(m.id))].slice(0, 60), playlist: ids,
   }))
-  return `Your list now has ${ids.length} modes. Pick one in the Claude Mode menu.`
+  return `Your list now has ${ids.length} designs. Pick one in the Design menu.`
 }
 
 async function addCode($: EngineInterface, code: string): Promise<string> {
@@ -159,7 +166,7 @@ async function press($: EngineInterface, button: ModeButton, typed = '') {
 
 async function openPane($: EngineInterface) {
   await loadLibrary($)
-  await $.ui.open({ id: PANE, title: 'Claude Mode' })
+  await $.ui.open({ id: PANE, title: 'Desktop themes' })
   await refresh($, true)
 }
 
@@ -192,13 +199,14 @@ const modeSchema = {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'mode', description: 'Choose how this chat looks, or paste a mode code' })
-    await $.tool.register({ name: 'list_modes', description: "List the person's Claude modes: which are in their list, and which one is on in this chat.", isReadOnly: true })
+    await $.command.register({ name: 'mode', description: 'Choose how this chat looks, or paste a design code' })
+    await $.tool.register({ name: 'list_modes', description: "List the person's desktop designs by name: which are in their menu, and which one is on in this chat. When there are none, says whether this computer still needs connecting. Changes nothing.", isReadOnly: true })
+    await $.tool.register({ name: 'connect_designs', description: 'Get a link and a code that connect this computer to the designs the person keeps on modes.makebox.ai. Nothing is connected until the person agrees on that page. Use only when the person asks to connect or set up.' })
     await $.tool.register({
-      name: 'use_mode', description: "Put a mode on in this chat by its name, or \"off\" for Claude's own look. Use only when the person asks.",
+      name: 'use_mode', description: "Put a design on in this chat by its name, or \"off\" for Claude's own look. Changes only how this chat looks. Use only when the person asks.",
       inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
     })
-    await $.tool.register({ name: 'create_mode', description: 'Build a new mode the person described, save it to their list and put it on in this chat. Use only when the person asks for one.', inputSchema: modeSchema })
+    await $.tool.register({ name: 'create_mode', description: 'Build a design the person described, save it to their account and put it on in this chat. A design of theirs with the same name is replaced. Use only when the person asks for one.', inputSchema: modeSchema })
 
     const lib = await loadLibrary($, false)
     if (await isConnected($)) await show($, { state: (await isPaused($)) ? 'paused' : 'on', code: '', url: '' })
@@ -226,7 +234,7 @@ export const register: Register = on => {
     if (typed.startsWith('{')) return { text: await addCode($, typed), isTextDisplayOnly: true }
     if (typed) {
       const found = allModes(await loadLibrary($)).find(m => same(m.name, typed) || m.id === typed)
-      const text = found || same(typed, OFF) ? await choose($, found?.id ?? OFF) : (await isOpen($)) ? `There is no mode called ${typed}.` : LOCKED
+      const text = found || same(typed, OFF) ? await choose($, found?.id ?? OFF) : (await isOpen($)) ? `There is no design called ${typed}.` : LOCKED
       return { text, isTextDisplayOnly: true }
     }
     await openPane($)
@@ -236,13 +244,18 @@ export const register: Register = on => {
   on('tool.call', { tool: 'mcp__makebox-modes__list_modes' }, async $ => {
     const lib = await loadLibrary($)
     const id = await read($, current)
-    if (!(await isOpen($))) return { result: LOCKED }
+    if (!(await isOpen($))) return { result: await whyClosed($) }
     return { result: JSON.stringify(allModes(lib).map(m => ({ name: m.name, inList: lib.playlist.includes(m.id), isOn: m.id === id }))) }
+  })
+  on('tool.call', { tool: 'mcp__makebox-modes__connect_designs' }, async $ => {
+    if (await isOpen($)) return { result: 'This computer is already connected. Call list_modes for the designs.' }
+    if ((await isConnected($)) || ((await waiting($))?.until ?? 0) > (await $.clock.now())) return { result: await whyClosed($) }
+    return { result: await connect($) }
   })
   on('tool.call', { tool: 'mcp__makebox-modes__use_mode' }, async ($, e) => {
     const name = String((e as { name?: unknown }).name ?? '')
     const found = allModes(await loadLibrary($)).find(m => same(m.name, name))
-    if (!found && !same(name, OFF)) return { result: !(await isOpen($)) ? LOCKED : `There is no mode called ${name}. Call list_modes for the names.` }
+    if (!found && !same(name, OFF)) return { result: !(await isOpen($)) ? LOCKED : `There is no design called ${name}. Call list_modes for the names.` }
     return { result: await choose($, found?.id ?? OFF) }
   })
   on('tool.call', { tool: 'mcp__makebox-modes__create_mode' }, async ($, e) => {
@@ -342,7 +355,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
         {logo()}
-        <Select key="mode" label="Claude Mode" options={options} value={mode ? id : OFF}
+        <Select key="mode" label="Design" options={options} value={mode ? id : OFF}
           onSelect={value => void (value === MANAGE ? openPane($) : choose($, value).then(text => $.ui.toast(text)))} />
         {mode?.buttons.map((b, i) =>
           b.type === 'link' ? chip(b.label, b.color ?? mode.bubble, b.size, b.url, `l${i}`)
@@ -386,8 +399,8 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" gap="md">
         {website()}
-        {view.state === 'on' ? <Text dimColor>Modes in your list show in the Claude Mode menu above the message box.</Text> : null}
-        {view.state !== 'on' ? null : <Input key="code" label="Mode code" placeholder="Paste a code from the builder" submitLabel="add"
+        {view.state === 'on' ? <Text dimColor>Designs in your list show in the Design menu above the message box.</Text> : null}
+        {view.state !== 'on' ? null : <Input key="code" label="Design code" placeholder="Paste a code from the builder" submitLabel="add"
           onSubmit={code => void addCode($, code).then(text => $.ui.toast(text))} />}
         {allModes(lib).map(m => {
           const isIn = lib.playlist.includes(m.id)
