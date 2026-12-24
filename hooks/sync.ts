@@ -5,7 +5,7 @@ import type { Library } from '../types'
 import { cleanMode } from './modes.js'
 import { SERVER } from './server.js'
 
-const KEY = 'sync-v1'
+const KEY = 'sync-v1', ASKED = 'sync-asked-v1'
 type Link = { token: string; version: number; at: number; isBehind: boolean; isPaused?: boolean; readyId?: string }
 type Menu = { own: unknown[]; list: string[] | null; version: number; ready?: unknown[] }
 type Answer = { status: number; body: any }
@@ -65,7 +65,7 @@ async function send($: EngineInterface, link: Link, lib: Library, version: numbe
 /** The website's menu if it is newer than ours, and ours sent there if it waited. Undefined: nothing to change here. */
 export async function pull($: EngineInterface, here: Library, isNow = false): Promise<Library | undefined> {
   const link = await readLink($), now = await $.clock.now()
-  if (!link?.token || (!isNow && now - link.at < 45_000)) return undefined // another chat has just looked
+  if (!link?.token || (!isNow && now - link.at < 15_000)) return undefined // another chat has just looked
   await keep($, { ...link, at: now })
   const got = await call($, 'GET', `/api/menu${link.isBehind || !here.ready.length ? '' : `?have=${link.version}&ready=${link.readyId ?? ''}`}`, link.token)
   if (got.status === 401) { await $.store.delete(KEY); $.ui.toast('This Claude is no longer connected to your menu on the website.'); return leftover(link, here) }
@@ -100,13 +100,23 @@ export async function ask($: EngineInterface): Promise<Asked | undefined> {
   const { status, body } = await call($, 'POST', '/api/link/start', undefined, { name: 'Claude Code' })
   // The link must lead to our own page, whatever the answer says.
   if (status !== 200 || !String(body.url).startsWith(`${await address($)}/?link=`)) return undefined
-  return { code: String(body.code), url: String(body.url), secret: String(body.secret), until: (await $.clock.now()) + Math.min(Number(body.seconds) || 600, 3600) * 1000 }
+  const asked = { code: String(body.code), url: String(body.url), secret: String(body.secret), until: (await $.clock.now()) + Math.min(Number(body.seconds) || 600, 3600) * 1000 }
+  await $.store.set(ASKED, asked) // a restart of Claude must not lose what the person agrees to meanwhile
+  return asked
+}
+/** The question that still waits for the person's answer on the website. */
+export async function waiting($: EngineInterface): Promise<Asked | undefined> {
+  return (await $.store.get(ASKED)) as Asked | undefined
+}
+export async function forget($: EngineInterface): Promise<void> {
+  await $.store.delete(ASKED)
 }
 export async function collect($: EngineInterface, asked: Asked): Promise<'waiting' | 'ready' | 'gone'> {
-  if ((await $.clock.now()) > asked.until) return 'gone'
+  if ((await $.clock.now()) > asked.until) { await forget($); return 'gone' }
   const { status, body } = await call($, 'POST', '/api/link/finish', undefined, { secret: asked.secret })
   if (status !== 200) return 'waiting'
   if (body.state === 'ready') await keep($, { token: String(body.token), version: 0, at: 0, isBehind: true })
+  if (body.state !== 'waiting') await forget($)
   return body.state
 }
 export async function leave($: EngineInterface, here: Library): Promise<Library> {

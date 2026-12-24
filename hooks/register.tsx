@@ -6,7 +6,7 @@ import { putOn, SCENE } from './look'
 import { cleanMode, inkOn } from './modes.js'
 import { SCENES, sceneSvg } from './scenes.js'
 import { SERVER } from './server.js'
-import { ask, collect, isConnected, isOpen, isPaused, leave, pull, push } from './sync'
+import { ask, collect, forget, isConnected, isOpen, isPaused, leave, pull, push, waiting, type Asked } from './sync'
 
 const PANE = 'makebox-modes'
 const STORE = 'library-v1'
@@ -37,7 +37,7 @@ async function readSaved($: EngineInterface): Promise<Library> {
 async function present($: EngineInterface, saved: Library, isDressing = true): Promise<Library> {
   const id = await read($, current), before = byId(await read($, library), id)
   const lib = (await isOpen($)) ? saved : EMPTY, now = byId(lib, id)
-  await update($, library, () => lib)
+  if (JSON.stringify(lib) !== JSON.stringify(await read($, library))) await update($, library, () => lib) // no drawing for nothing
   if (isDressing && now && JSON.stringify(now) !== JSON.stringify(before)) await putOn($, now)
   if (isDressing && before && !now) await $.theme.clear()
   return lib
@@ -74,20 +74,29 @@ async function show($: EngineInterface, view: SyncView): Promise<void> {
   await update($, sync, () => view)
 }
 
+/** Shows the code here and asks every 3 seconds whether the person has agreed. */
+async function watch($: EngineInterface, asked: Asked): Promise<void> {
+  await show($, { state: 'asking', code: asked.code, url: asked.url })
+  const look = async (): Promise<void> => {
+    if ((await read($, sync)).code !== asked.code) return // cancelled, asked again, or connected from another chat
+    const state = (await isConnected($)) ? 'ready' : await collect($, asked)
+    if (state === 'waiting') return void $.clock.after(3000, look)
+    await show($, { state: state === 'ready' ? 'on' : 'off', code: '', url: '' })
+    if (state === 'ready') await refresh($, true)
+    $.ui.toast(state === 'ready' ? 'Connected. Pick a design in the menu above the message box. It is in all your chats now.' : 'The code has ended. Press Connect again.')
+  }
+  $.clock.after(3000, look)
+}
+async function cancel($: EngineInterface): Promise<void> {
+  await forget($)
+  await show($, { state: 'off', code: '', url: '' })
+}
+
 /** Asks the website for a code and waits until the person agrees there. */
 async function connect($: EngineInterface): Promise<string> {
   const asked = await ask($)
   if (!asked) return 'The website does not answer now. Try again a little later.'
-  await show($, { state: 'asking', code: asked.code, url: asked.url })
-  const look = async (): Promise<void> => {
-    if ((await read($, sync)).code !== asked.code) return // cancelled, or asked again
-    const state = await collect($, asked)
-    if (state === 'waiting') return void $.clock.after(3000, look)
-    await show($, { state: state === 'ready' ? 'on' : 'off', code: '', url: '' })
-    if (state === 'ready') await refresh($, true)
-    $.ui.toast(state === 'ready' ? 'Connected. Pick a design in the Claude Mode menu.' : 'The code has ended. Press Connect again.')
-  }
-  $.clock.after(3000, look)
+  await watch($, asked)
   return `Open ${asked.url} and check that it shows ${asked.code}. Then press Connect there.`
 }
 
@@ -193,9 +202,14 @@ export const register: Register = on => {
 
     const lib = await loadLibrary($, false)
     if (await isConnected($)) await show($, { state: (await isPaused($)) ? 'paused' : 'on', code: '', url: '' })
+    else {
+      const asked = await waiting($)
+      if (asked) await watch($, asked)
+      else await show($, { state: 'off', code: '', url: '' })
+    }
     // A chat never waits for the website: the look goes on from what is here, news comes after.
     $.clock.after(1000, () => refresh($, true))
-    $.clock.every(60_000, () => refresh($))
+    $.clock.every(10_000, () => refresh($))
     const kept = await read($, current)
     const id = kept || lib.everywhere
     const mode = id === OFF ? undefined : byId(lib, id)
@@ -281,6 +295,21 @@ export const register: Register = on => {
     const id = await read($, current)
     const mode = byId(lib, id)
     const { Box, Button, Input, Link, Select, Text } = $.ui.resolve(e)
+    // Until this computer is connected, the one next step stands where the menu will be, in every chat.
+    const view = await read($, sync)
+    if (view.state === 'asking') return (
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
+        <Text>Open <Link href={view.url}>the website</Link>, check the code <Text weight="bold" mono>{view.code}</Text> and press Connect there.</Text>
+        <Button key="stop" label="Cancel" dimColor onPress={() => void cancel($)} />
+      </Box>
+    )
+    if (view.state === 'off') return (
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
+        <Button key="connect" label="Connect your designs" onPress={() => void connect($).then(text => $.ui.toast(text))} />
+      </Box>
+    )
+    if (view.state === 'paused') return <Text dimColor>Designs are off: the plan on <Link href={SERVER}>the website</Link> is not active.</Text>
+
     const shown = allModes(lib).filter(m => lib.playlist.includes(m.id) || m.id === id)
     const options = [
       { value: OFF, label: "Claude's own look" },
@@ -340,7 +369,7 @@ export const register: Register = on => {
       <Box flexDirection="column" gap="xs">
         <Text>Open <Link href={view.url}>your menu on the website</Link> and check that it shows this code:</Text>
         <Text size="title" weight="bold" mono>{view.code}</Text>
-        <Button key="stop" label="Cancel" dimColor onPress={() => void show($, { state: 'off', code: '', url: '' })} />
+        <Button key="stop" label="Cancel" dimColor onPress={() => void cancel($)} />
       </Box>
     ) : (
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">

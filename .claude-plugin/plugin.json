@@ -1,7 +1,7 @@
 {
   "name": "makebox-modes",
   "displayName": "Modes by MakeBox",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Pick a look for each Claude Code chat: colors, a moving background, sound, and your own buttons and links. Build designs on the website and they show in Claude by themselves.",
   "author": { "name": "MakeBox AI", "email": "sales@makebox.ai", "url": "https://makebox.ai" },
   "homepage": "https://modes.makebox.ai",

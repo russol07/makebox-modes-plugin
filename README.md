@@ -17,8 +17,8 @@ You need Claude Code 2.1.287 or later in the terminal, or 2.1.286 or later in th
 ## Use it
 
 1. See and try the designs at https://modes.makebox.ai. You can move the background, change colors, add your logo, buttons and links, and see the result at once.
-2. Type `/mode` in Claude Code, press Connect to the website, and check the code on the page.
-3. Open the menu above the message box and pick a design for this chat. Type `/mode` to choose which designs are in the menu, or to use one in every new chat.
+2. In Claude Code, press Connect your designs above the message box. Open the link, check the code and press Connect on the page. You do this once on each computer.
+3. The menu shows in all your chats. Pick a design for this chat. A design you add or change on the website shows in the menu within half a minute. Type `/mode` to choose which designs are in the menu, or to use one in every new chat.
 
 Or ask Claude: "Turn on Golden Ocean here", "Make me a calm green mode with a link to my shop".
 
